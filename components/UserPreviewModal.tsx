@@ -18,6 +18,7 @@ import {
 import { formatDuration, getStageForScore } from "@/lib/health";
 import { subscribeUserStories, toggleStoryLike } from "@/lib/firebase/service";
 import { playSoftChime } from "@/lib/sound";
+import { useOverlayBackHandler } from "@/lib/useHistoryBack";
 import { CommunityStory, FriendSummary, StoryTag } from "@/lib/types";
 import { MiniLungAvatar } from "./LungMascot";
 
@@ -76,6 +77,8 @@ export function UserPreviewModal({
   const [visibleStoriesCount, setVisibleStoriesCount] = useState(4);
   const [loadingStories, setLoadingStories] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+
+  useOverlayBackHandler(Boolean(lightboxUrl), () => setLightboxUrl(null), "lightbox-preview");
   const [cheerEmoji, setCheerEmoji] = useState("💗");
   const [cheerNote, setCheerNote] = useState("");
 

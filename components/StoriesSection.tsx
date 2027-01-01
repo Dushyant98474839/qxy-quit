@@ -24,6 +24,7 @@ import {
   toggleStoryLike,
 } from "@/lib/firebase/service";
 import { playSoftChime } from "@/lib/sound";
+import { useOverlayBackHandler } from "@/lib/useHistoryBack";
 import {
   CommunityStory,
   FriendSummary,
@@ -122,6 +123,8 @@ export function StoriesSection({
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [processingImg, setProcessingImg] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+
+  useOverlayBackHandler(Boolean(lightboxUrl), () => setLightboxUrl(null), "lightbox-stories");
   const [visibility, setVisibility] = useState<StoryVisibility>("public");
   const [tag, setTag] = useState<StoryTag | undefined>(undefined);
   const [busy, setBusy] = useState(false);

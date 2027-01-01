@@ -45,6 +45,7 @@ import {
   subscribeOutgoingRequests,
 } from "@/lib/firebase/service";
 import { playSoftChime } from "@/lib/sound";
+import { useOverlayBackHandler } from "@/lib/useHistoryBack";
 import {
   AppNavTab,
   BreathProtocolId,
@@ -264,12 +265,82 @@ export function QuitApp({
     }
   }, [status, authReady, fbUser, initialMode, soundEnabled]);
 
-  function switchTab(tab: AppNavTab) {
+const VALID_TABS: readonly AppNavTab[] = ["home", "recovery", "calendar", "circle", "journal"];
+
+function parseTabFromHash(): AppNavTab | null {
+  if (typeof window === "undefined") return null;
+  const raw = window.location.hash.replace(/^#/, "").trim().toLowerCase();
+  return (VALID_TABS as readonly string[]).includes(raw) ? (raw as AppNavTab) : null;
+}
+
+function tabUrl(tab: AppNavTab): string {
+  if (typeof window === "undefined") return "";
+  const base = window.location.pathname + window.location.search;
+  return tab === "home" ? base : `${base}#${tab}`;
+}
+
+function switchTabUrl(tab: AppNavTab, mode: "push" | "replace") {
+  if (typeof window === "undefined") return;
+  const state = { oxyTab: tab, oxyOverlays: [] as string[] };
+  if (mode === "replace") {
+    window.history.replaceState(state, "", tabUrl(tab));
+  } else {
+    window.history.pushState(state, "", tabUrl(tab));
+  }
+}
+
+function switchTab(tab: AppNavTab) {
     if (tab !== activeTab) {
       playSoftChime("nav", soundEnabled);
       setActiveTab(tab);
+      switchTabUrl(tab, "push");
     }
   }
+
+  // Hydrate initial tab from URL hash and keep phone Back button synced with tab history
+  useEffect(() => {
+    const hashTab = parseTabFromHash();
+    const initialTab: AppNavTab = hashTab ?? "home";
+    if (hashTab && hashTab !== "home") {
+      setActiveTab(hashTab);
+    }
+    const existing =
+      window.history.state && typeof window.history.state === "object"
+        ? (window.history.state as { oxyTab?: unknown; oxyOverlays?: unknown })
+        : null;
+    if (!existing || !(VALID_TABS as readonly string[]).includes(String(existing.oxyTab))) {
+      switchTabUrl(initialTab, "replace");
+    }
+
+    function onPopState(e: PopStateEvent) {
+      const stateTab = e.state && typeof e.state === "object" ? (e.state as { oxyTab?: unknown }).oxyTab : null;
+      const resolved: AppNavTab =
+        typeof stateTab === "string" && (VALID_TABS as readonly string[]).includes(stateTab)
+          ? (stateTab as AppNavTab)
+          : parseTabFromHash() ?? "home";
+      setActiveTab((prev) => (prev === resolved ? prev : resolved));
+    }
+
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  // Register overlays so pressing phone Back closes them before navigating away
+  useOverlayBackHandler(showSettings, () => setShowSettings(false), "settings");
+  useOverlayBackHandler(
+    showAuthDialog && !needsOnboarding,
+    () => setShowAuthDialog(false),
+    "auth"
+  );
+  useOverlayBackHandler(showBreathModal, () => setShowBreathModal(false), "breath");
+  useOverlayBackHandler(showSmokeDrawer, () => setShowSmokeDrawer(false), "smoke");
+  useOverlayBackHandler(showCheerDrawer, () => setShowCheerDrawer(false), "cheer");
+  useOverlayBackHandler(
+    Boolean(showPinModal && !lockedMeta),
+    () => setShowPinModal(null),
+    "pin"
+  );
+  useOverlayBackHandler(Boolean(celebration), () => setCelebration(null), "celebration");
 
   const flashToast = useCallback((msg: string) => {
     setToast(msg);

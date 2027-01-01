@@ -29,6 +29,7 @@ import {
   sendFriendRequest,
 } from "@/lib/firebase/service";
 import { playSoftChime } from "@/lib/sound";
+import { useOverlayBackHandler } from "@/lib/useHistoryBack";
 import { FriendRequest, FriendSummary, QuitEvent } from "@/lib/types";
 import { MiniLungAvatar } from "./LungMascot";
 import { StoriesSection } from "./StoriesSection";
@@ -73,6 +74,8 @@ export function FriendCircle({
   const [loadingMoreRecs, setLoadingMoreRecs] = useState(false);
   const [busyUid, setBusyUid] = useState<string | null>(null);
   const [previewUser, setPreviewUser] = useState<FriendSummary | null>(null);
+
+  useOverlayBackHandler(Boolean(previewUser), () => setPreviewUser(null), "preview");
 
   const visibleRecommended = useMemo(() => {
     if (search.trim()) return recommended;
