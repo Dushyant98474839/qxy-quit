@@ -7,6 +7,7 @@ import {
   Globe,
   Heart,
   Lock,
+  MessageCircle,
   Send,
   ShieldCheck,
   Sparkles,
@@ -21,12 +22,14 @@ import { playSoftChime } from "@/lib/sound";
 import { useOverlayBackHandler } from "@/lib/useHistoryBack";
 import { CommunityStory, FriendSummary, StoryTag } from "@/lib/types";
 import { MiniLungAvatar } from "./LungMascot";
+import { StoryComments } from "./StoryComments";
 
 export type PreviewRelation = "none" | "outgoing" | "incoming" | "friend";
 
 interface UserPreviewModalProps {
   user: FriendSummary | null;
   viewerUid?: string | null;
+  mySummary?: FriendSummary | null;
   relation: PreviewRelation;
   nowMs: number;
   soundEnabled?: boolean;
@@ -62,6 +65,7 @@ function formatRelative(iso: string): string {
 export function UserPreviewModal({
   user,
   viewerUid = null,
+  mySummary = null,
   relation,
   nowMs,
   soundEnabled = true,
@@ -77,6 +81,7 @@ export function UserPreviewModal({
   const [visibleStoriesCount, setVisibleStoriesCount] = useState(4);
   const [loadingStories, setLoadingStories] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [openCommentsId, setOpenCommentsId] = useState<string | null>(null);
 
   useOverlayBackHandler(Boolean(lightboxUrl), () => setLightboxUrl(null), "lightbox-preview");
   const [cheerEmoji, setCheerEmoji] = useState("💗");
@@ -414,7 +419,7 @@ export function UserPreviewModal({
                             </button>
                           )}
 
-                          <div className="relative z-10 mt-3 flex justify-center">
+                          <div className="relative z-10 mt-3 flex items-center justify-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => void handleLike(story)}
@@ -429,7 +434,35 @@ export function UserPreviewModal({
                               />
                               {story.likes?.length ?? 0} {liked ? "Celebrated!" : "Celebrate"}
                             </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playSoftChime("tap", soundEnabled);
+                                setOpenCommentsId((cur) => (cur === story.id ? null : story.id));
+                              }}
+                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-extrabold transition ${
+                                openCommentsId === story.id
+                                  ? "bg-[#9B6210] text-white"
+                                  : "bg-white/90 text-[#8A5A1A] shadow-xs"
+                              }`}
+                              aria-label="Toggle comments"
+                            >
+                              <MessageCircle className="h-3 w-3" />
+                              {Math.max(0, story.commentCount ?? 0)}
+                            </button>
                           </div>
+
+                          {openCommentsId === story.id && (
+                            <StoryComments
+                              storyId={story.id}
+                              storyAuthorUid={story.authorUid}
+                              viewerUid={viewerUid}
+                              mySummary={mySummary}
+                              soundEnabled={soundEnabled}
+                              tone="gold"
+                              compact
+                            />
+                          )}
                         </article>
                       );
                     }
@@ -505,7 +538,7 @@ export function UserPreviewModal({
                           </button>
                         )}
 
-                        <div className="mt-2.5 flex items-center justify-between">
+                        <div className="mt-2.5 flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => void handleLike(story)}
@@ -520,7 +553,34 @@ export function UserPreviewModal({
                             />
                             {story.likes?.length ?? 0}
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playSoftChime("tap", soundEnabled);
+                              setOpenCommentsId((cur) => (cur === story.id ? null : story.id));
+                            }}
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold transition ${
+                              openCommentsId === story.id
+                                ? "bg-[#2C2327] text-white"
+                                : "bg-[#F6F0F2] text-[#76646B] hover:bg-[#EFE6E9]"
+                            }`}
+                            aria-label="Toggle comments"
+                          >
+                            <MessageCircle className="h-3 w-3" />
+                            {Math.max(0, story.commentCount ?? 0)}
+                          </button>
                         </div>
+
+                        {openCommentsId === story.id && (
+                          <StoryComments
+                            storyId={story.id}
+                            storyAuthorUid={story.authorUid}
+                            viewerUid={viewerUid}
+                            mySummary={mySummary}
+                            soundEnabled={soundEnabled}
+                            compact
+                          />
+                        )}
                       </article>
                     );
                   })}

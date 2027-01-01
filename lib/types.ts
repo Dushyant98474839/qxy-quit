@@ -321,6 +321,19 @@ export type StoryVisibility = "public" | "circle";
 
 export type StoryTag = "win" | "milestone" | "honest" | "tip" | "gratitude";
 
+export interface StoryComment {
+  id: string;
+  storyId: string;
+  authorUid: string;
+  authorName: string;
+  authorUsername: string;
+  authorStageId: LungStageId;
+  authorScore: number;
+  authorCountry?: string;
+  text: string;
+  createdAt: string;
+}
+
 export interface CommunityStory {
   id: string;
   authorUid: string;
@@ -339,6 +352,7 @@ export interface CommunityStory {
   isMissionBadge?: boolean;
   missionCategory?: MissionCategory;
   likes: string[];
+  commentCount?: number;
   createdAt: string;
 }
 

@@ -707,6 +707,7 @@ export function FriendCircle({
       <UserPreviewModal
         user={previewUser}
         viewerUid={user?.uid ?? null}
+        mySummary={mySummary}
         relation={previewUser ? getRelation(previewUser.uid) : "none"}
         nowMs={nowMs}
         soundEnabled={soundEnabled}

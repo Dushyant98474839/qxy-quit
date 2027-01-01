@@ -8,6 +8,7 @@ import {
   ImagePlus,
   Loader2,
   Lock,
+  MessageCircle,
   Send,
   Sparkles,
   Trash2,
@@ -32,6 +33,7 @@ import {
   StoryVisibility,
 } from "@/lib/types";
 import { MiniLungAvatar } from "./LungMascot";
+import { StoryComments } from "./StoryComments";
 
 interface StoriesSectionProps {
   user: User | null;
@@ -123,6 +125,7 @@ export function StoriesSection({
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [processingImg, setProcessingImg] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [openCommentsId, setOpenCommentsId] = useState<string | null>(null);
 
   useOverlayBackHandler(Boolean(lightboxUrl), () => setLightboxUrl(null), "lightbox-stories");
   const [visibility, setVisibility] = useState<StoryVisibility>("public");
@@ -625,22 +628,41 @@ export function StoriesSection({
                   )}
 
                   {/* Celebratory Footer */}
-                  <div className="relative z-10 mt-4 flex items-center justify-between border-t border-[#ECCF96]/60 pt-3">
-                    <button
-                      type="button"
-                      onClick={() => void handleLike(story)}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-extrabold transition active:scale-95 ${
-                        liked
-                          ? "bg-gradient-to-r from-[#FF7DA0] to-[#F4B441] text-white shadow-sm"
-                          : "bg-white/90 text-[#8A5A1A] shadow-xs hover:bg-white"
-                      }`}
-                    >
-                      <Heart
-                        className={`h-3.5 w-3.5 ${liked ? "fill-white text-white" : "text-[#E06A8A]"}`}
-                      />
-                      <span>{story.likes?.length ?? 0}</span>
-                      <span>{liked ? "Celebrated!" : "Celebrate"}</span>
-                    </button>
+                  <div className="relative z-10 mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#ECCF96]/60 pt-3">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleLike(story)}
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-extrabold transition active:scale-95 ${
+                          liked
+                            ? "bg-gradient-to-r from-[#FF7DA0] to-[#F4B441] text-white shadow-sm"
+                            : "bg-white/90 text-[#8A5A1A] shadow-xs hover:bg-white"
+                        }`}
+                      >
+                        <Heart
+                          className={`h-3.5 w-3.5 ${liked ? "fill-white text-white" : "text-[#E06A8A]"}`}
+                        />
+                        <span>{story.likes?.length ?? 0}</span>
+                        <span>{liked ? "Celebrated!" : "Celebrate"}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSoftChime("tap", soundEnabled);
+                          setOpenCommentsId((cur) => (cur === story.id ? null : story.id));
+                        }}
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-extrabold transition ${
+                          openCommentsId === story.id
+                            ? "bg-[#9B6210] text-white shadow-xs"
+                            : "bg-white/90 text-[#8A5A1A] shadow-xs hover:bg-white"
+                        }`}
+                        aria-label="Toggle comments"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        <span>{Math.max(0, story.commentCount ?? 0)}</span>
+                      </button>
+                    </div>
 
                     {story.authorStreakDays > 0 && (
                       <span className="rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-extrabold text-[#267F59]">
@@ -648,6 +670,20 @@ export function StoriesSection({
                       </span>
                     )}
                   </div>
+
+                  {openCommentsId === story.id && (
+                    <StoryComments
+                      storyId={story.id}
+                      storyAuthorUid={story.authorUid}
+                      viewerUid={user?.uid ?? null}
+                      mySummary={mySummary}
+                      soundEnabled={soundEnabled}
+                      tone="gold"
+                      onOpenAuth={onOpenAuth}
+                      onAuthorClick={onAuthorClick}
+                      onToast={onToast}
+                    />
+                  )}
                 </article>
               );
             }
@@ -773,22 +809,41 @@ export function StoriesSection({
                   </button>
                 )}
 
-                <div className="mt-3.5 flex items-center justify-between border-t border-[#F3E9EC] pt-3">
-                  <button
-                    type="button"
-                    onClick={() => void handleLike(story)}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold transition ${
-                      liked
-                        ? "bg-[#FFE7EF] text-[#C8446C]"
-                        : "bg-[#F6F0F2] text-[#76646B] hover:bg-[#FCECF1] hover:text-[#C8446C]"
-                    }`}
-                  >
-                    <Heart
-                      className={`h-3.5 w-3.5 ${liked ? "fill-[#FF6B94] text-[#FF6B94]" : ""}`}
-                    />
-                    <span>{story.likes?.length ?? 0}</span>
-                    <span>{liked ? "Supported" : "Support"}</span>
-                  </button>
+                <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#F3E9EC] pt-3">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void handleLike(story)}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold transition ${
+                        liked
+                          ? "bg-[#FFE7EF] text-[#C8446C]"
+                          : "bg-[#F6F0F2] text-[#76646B] hover:bg-[#FCECF1] hover:text-[#C8446C]"
+                      }`}
+                    >
+                      <Heart
+                        className={`h-3.5 w-3.5 ${liked ? "fill-[#FF6B94] text-[#FF6B94]" : ""}`}
+                      />
+                      <span>{story.likes?.length ?? 0}</span>
+                      <span>{liked ? "Supported" : "Support"}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSoftChime("tap", soundEnabled);
+                        setOpenCommentsId((cur) => (cur === story.id ? null : story.id));
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold transition ${
+                        openCommentsId === story.id
+                          ? "bg-[#2C2327] text-white"
+                          : "bg-[#F6F0F2] text-[#76646B] hover:bg-[#EFE6E9] hover:text-[#2C2327]"
+                      }`}
+                      aria-label="Toggle comments"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      <span>{Math.max(0, story.commentCount ?? 0)}</span>
+                    </button>
+                  </div>
 
                   {story.authorStreakDays > 0 && (
                     <span className="text-[10px] font-bold text-[#2D9167]">
@@ -796,6 +851,19 @@ export function StoriesSection({
                     </span>
                   )}
                 </div>
+
+                {openCommentsId === story.id && (
+                  <StoryComments
+                    storyId={story.id}
+                    storyAuthorUid={story.authorUid}
+                    viewerUid={user?.uid ?? null}
+                    mySummary={mySummary}
+                    soundEnabled={soundEnabled}
+                    onOpenAuth={onOpenAuth}
+                    onAuthorClick={onAuthorClick}
+                    onToast={onToast}
+                  />
+                )}
               </article>
             );
           })}

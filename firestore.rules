@@ -67,11 +67,32 @@ service cloud.firestore {
         resource.data.authorUid == request.auth.uid
         || (
           (resource.data.visibility == "public" || request.auth.uid in resource.data.visibleTo)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["likes"])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["likes", "commentCount"])
         )
       );
       allow delete: if request.auth != null
         && resource.data.authorUid == request.auth.uid;
+
+      // Comments on stories (mirrors parent story visibility)
+      match /comments/{commentId} {
+        allow read: if get(/databases/$(database)/documents/stories/$(storyId)).data.visibility == "public"
+          || (request.auth != null && (
+            get(/databases/$(database)/documents/stories/$(storyId)).data.authorUid == request.auth.uid
+            || request.auth.uid in get(/databases/$(database)/documents/stories/$(storyId)).data.visibleTo
+          ));
+        allow create: if request.auth != null
+          && request.resource.data.authorUid == request.auth.uid
+          && (
+            get(/databases/$(database)/documents/stories/$(storyId)).data.visibility == "public"
+            || get(/databases/$(database)/documents/stories/$(storyId)).data.authorUid == request.auth.uid
+            || request.auth.uid in get(/databases/$(database)/documents/stories/$(storyId)).data.visibleTo
+          );
+        allow delete: if request.auth != null && (
+          resource.data.authorUid == request.auth.uid
+          || get(/databases/$(database)/documents/stories/$(storyId)).data.authorUid == request.auth.uid
+        );
+        allow update: if false;
+      }
     }
   }
 }

@@ -20,6 +20,7 @@ import {
   DocumentSnapshot,
   getDoc,
   getDocs,
+  increment,
   limit,
   onSnapshot,
   orderBy,
@@ -43,6 +44,7 @@ import {
   OnboardingProfileInput,
   QuitEvent,
   QuitStatusData,
+  StoryComment,
   StoryTag,
   StoryVisibility,
 } from "../types";
@@ -879,6 +881,7 @@ export async function createStory(args: {
     ...(args.isMissionBadge ? { isMissionBadge: true } : {}),
     ...(args.missionCategory ? { missionCategory: args.missionCategory } : {}),
     likes: [],
+    commentCount: 0,
     createdAt: now,
   };
 
@@ -902,6 +905,75 @@ export async function toggleStoryLike(
   await updateDoc(doc(db, "stories", storyId), {
     likes: alreadyLiked ? arrayRemove(uid) : arrayUnion(uid),
   });
+}
+
+// ---------- Story Comments (Real-time + Paginated) ----------
+
+export async function addStoryComment(args: {
+  storyId: string;
+  author: FriendSummary;
+  text: string;
+}): Promise<string> {
+  const db = getFirebaseDb();
+  if (!db) throw new Error("Firebase is not configured.");
+  const cleanText = args.text.trim().slice(0, 280);
+  if (!cleanText) throw new Error("Write a short comment first.");
+
+  const id = `comment-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const payload: StoryComment = {
+    id,
+    storyId: args.storyId,
+    authorUid: args.author.uid,
+    authorName: args.author.displayName,
+    authorUsername: args.author.username,
+    authorStageId: args.author.stageId,
+    authorScore: args.author.score,
+    ...(args.author.country ? { authorCountry: args.author.country } : {}),
+    text: cleanText,
+    createdAt: new Date().toISOString(),
+  };
+
+  await setDoc(doc(db, "stories", args.storyId, "comments", id), payload);
+  await updateDoc(doc(db, "stories", args.storyId), {
+    commentCount: increment(1),
+  }).catch(() => {});
+  return id;
+}
+
+export async function deleteStoryComment(storyId: string, commentId: string): Promise<void> {
+  const db = getFirebaseDb();
+  if (!db) return;
+  await deleteDoc(doc(db, "stories", storyId, "comments", commentId));
+  await updateDoc(doc(db, "stories", storyId), {
+    commentCount: increment(-1),
+  }).catch(() => {});
+}
+
+export function subscribeStoryComments(
+  storyId: string,
+  cb: (comments: StoryComment[]) => void,
+  fetchLimit: number = 20
+): Unsubscribe {
+  const db = getFirebaseDb();
+  if (!db) {
+    cb([]);
+    return () => {};
+  }
+  const q = query(
+    collection(db, "stories", storyId, "comments"),
+    orderBy("createdAt", "desc"),
+    limit(fetchLimit)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = snap.docs
+        .map((d) => d.data() as StoryComment)
+        .reverse();
+      cb(list);
+    },
+    () => cb([])
+  );
 }
 
 export function subscribePublicStories(
