@@ -139,7 +139,7 @@ export function subscribeAuth(cb: (user: User | null) => void): Unsubscribe {
 
 export async function signInWithGoogle(): Promise<User> {
   const auth = getFirebaseAuth();
-  if (!auth) throw new Error("Firebase is not configured yet.");
+  if (!auth) throw new Error("Account service is temporarily unavailable.");
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
   const cred = await signInWithPopup(auth, provider);
@@ -148,7 +148,7 @@ export async function signInWithGoogle(): Promise<User> {
 
 export async function signInWithEmail(email: string, password: string): Promise<User> {
   const auth = getFirebaseAuth();
-  if (!auth) throw new Error("Firebase is not configured yet.");
+  if (!auth) throw new Error("Account service is temporarily unavailable.");
   const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
   return cred.user;
 }
@@ -159,7 +159,7 @@ export async function signUpWithEmail(
   password: string
 ): Promise<User> {
   const auth = getFirebaseAuth();
-  if (!auth) throw new Error("Firebase is not configured yet.");
+  if (!auth) throw new Error("Account service is temporarily unavailable.");
   const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
   const cleanName = name.trim().slice(0, 32);
   if (cleanName) {
@@ -176,7 +176,7 @@ export async function signOutUser(): Promise<void> {
 
 export async function deleteUserAccount(user: User): Promise<void> {
   const db = getFirebaseDb();
-  if (!db) throw new Error("Firebase is not configured.");
+  if (!db) throw new Error("Account service is temporarily unavailable.");
 
   const uid = user.uid;
 
@@ -353,7 +353,7 @@ export async function ensureUserWorkspace(
   seedFromLocal?: QuitStatusData
 ): Promise<{ data: QuitStatusData; summary: FriendSummary; needsOnboarding: boolean }> {
   const db = getFirebaseDb();
-  if (!db) throw new Error("Firebase Firestore is not configured.");
+  if (!db) throw new Error("Account service is temporarily unavailable.");
 
   const profileRef = doc(db, "users", user.uid);
   const stateRef = doc(db, "users", user.uid, "state", "main");
@@ -394,7 +394,7 @@ export async function completeUserOnboarding(
   currentData: QuitStatusData
 ): Promise<{ data: QuitStatusData; summary: FriendSummary }> {
   const db = getFirebaseDb();
-  if (!db) throw new Error("Firebase Firestore is not configured.");
+  if (!db) throw new Error("Account service is temporarily unavailable.");
 
   // Enforce username immutability once a profile has claimed a handle
   const existingProfileSnap = await getDoc(doc(db, "users", user.uid));
@@ -498,7 +498,7 @@ export async function saveCloudStatus(
   existingSummary?: Partial<FriendSummary>
 ): Promise<FriendSummary> {
   const db = getFirebaseDb();
-  if (!db) throw new Error("Firebase is not configured.");
+  if (!db) throw new Error("Account service is temporarily unavailable.");
 
   const cleanData: QuitStatusData = {
     ...data,
@@ -641,7 +641,7 @@ export async function sendFriendRequest(
   target: FriendSummary
 ): Promise<void> {
   const db = getFirebaseDb();
-  if (!db) throw new Error("Firebase is not configured.");
+  if (!db) throw new Error("Account service is temporarily unavailable.");
   if (mySummary.uid === target.uid) throw new Error("You can't add yourself!");
 
   const reqId = makeRequestId(mySummary.uid, target.uid);
@@ -667,7 +667,7 @@ export async function sendFriendRequest(
 
 export async function acceptFriendRequest(req: FriendRequest): Promise<void> {
   const db = getFirebaseDb();
-  if (!db) throw new Error("Firebase is not configured.");
+  if (!db) throw new Error("Account service is temporarily unavailable.");
   const now = new Date().toISOString();
 
   await Promise.all([
@@ -806,7 +806,7 @@ export async function sendCloudCheer(args: {
   note: string;
 }): Promise<void> {
   const db = getFirebaseDb();
-  if (!db) throw new Error("Firebase is not configured.");
+  if (!db) throw new Error("Account service is temporarily unavailable.");
   const id = `cheer-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const payload: QuitEvent & { fromUid: string } = {
     id,
@@ -850,7 +850,7 @@ export async function createStory(args: {
   missionCategory?: MissionCategory;
 }): Promise<string> {
   const db = getFirebaseDb();
-  if (!db) throw new Error("Firebase is not configured.");
+  if (!db) throw new Error("Account service is temporarily unavailable.");
 
   const cleanText = args.text.trim().slice(0, 420);
   const cleanImage =
@@ -915,7 +915,7 @@ export async function addStoryComment(args: {
   text: string;
 }): Promise<string> {
   const db = getFirebaseDb();
-  if (!db) throw new Error("Firebase is not configured.");
+  if (!db) throw new Error("Account service is temporarily unavailable.");
   const cleanText = args.text.trim().slice(0, 280);
   if (!cleanText) throw new Error("Write a short comment first.");
 

@@ -3,9 +3,7 @@
 import { useEffect, useState } from "react";
 import { User } from "firebase/auth";
 import {
-  Check,
   Cloud,
-  Copy,
   Loader2,
   LogOut,
   Mail,
@@ -45,14 +43,6 @@ interface AuthModalProps {
   onAuthSuccess?: (message: string) => void;
 }
 
-const ENV_SNIPPET = `NEXT_PUBLIC_FIREBASE_API_KEY=...
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=...
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=...
-NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=...
-NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=...
-NEXT_PUBLIC_FIREBASE_APP_ID=...
-NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=...`;
-
 export function AuthModal({
   open,
   user,
@@ -85,7 +75,6 @@ export function AuthModal({
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [copiedEnv, setCopiedEnv] = useState(false);
 
   // Automatically enter onboarding & ALWAYS hydrate saved values from Firestore DB
   useEffect(() => {
@@ -276,7 +265,7 @@ export function AuthModal({
         onClose();
       } else {
         await signInWithEmail(email, password);
-        onAuthSuccess?.("Welcome back! Synced with Firebase.");
+        onAuthSuccess?.("Welcome back!");
         onClose();
       }
     } catch (err) {
@@ -365,12 +354,6 @@ export function AuthModal({
     }
   }
 
-  async function copySnippet() {
-    await navigator.clipboard.writeText(ENV_SNIPPET);
-    setCopiedEnv(true);
-    setTimeout(() => setCopiedEnv(false), 1800);
-  }
-
   const showOnboardingForm = user && step === "onboarding";
 
   return (
@@ -405,8 +388,8 @@ export function AuthModal({
                 {showOnboardingForm
                   ? "So buddies can discover you & match recovery pace"
                   : isFirebaseConfigured
-                    ? "Powered by Firebase Auth & Firestore"
-                    : "Connect Firebase to unlock accounts & buddy matching"}
+                    ? "Sign in to save your progress & join the circle"
+                    : "Sign in to unlock accounts & buddy matching"}
               </p>
             </div>
           </div>
@@ -655,24 +638,13 @@ export function AuthModal({
             </button>
           </div>
         ) : !isFirebaseConfigured ? (
-          /* 3) FIREBASE NOT CONFIGURED */
-          <div className="space-y-4">
-            <div className="rounded-2xl border border-[#E7F0FA] bg-[#F5FAFF] p-4 text-xs leading-relaxed text-[#48637F]">
-              <p className="font-bold text-[#27496D]">
-                Firebase is ready — just add your keys to .env.local
-              </p>
-            </div>
-            <div className="relative rounded-2xl bg-[#2C2327] p-3.5 font-mono text-[10px] leading-relaxed text-[#F3E9EC]">
-              <pre className="overflow-x-auto">{ENV_SNIPPET}</pre>
-              <button
-                type="button"
-                onClick={copySnippet}
-                className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 font-sans text-[10px] font-bold text-white"
-              >
-                {copiedEnv ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                {copiedEnv ? "Copied" : "Copy"}
-              </button>
-            </div>
+          <div className="rounded-2xl border border-[#EFE5E8] bg-[#FAF6F7] p-5 text-center">
+            <p className="text-sm font-bold text-[#2C2327]">
+              Sign-in is temporarily unavailable
+            </p>
+            <p className="mt-1 text-xs font-medium text-[#7C6B72]">
+              Please try again in a moment. You can still browse public stories and practice breathing.
+            </p>
           </div>
         ) : (
           /* 4) SIGN IN / SIGN UP WITH FULL PROFILE FIELDS ON SIGN UP */

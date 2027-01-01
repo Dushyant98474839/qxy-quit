@@ -447,7 +447,7 @@ function switchTab(tab: AppNavTab) {
       } catch (err) {
         setAuthReady(true);
         flashToast(
-          err instanceof Error ? `Cloud sync issue: ${err.message}` : "Could not sync Firebase"
+          err instanceof Error ? `Sync issue: ${err.message}` : "Could not sync your account"
         );
       }
     });
@@ -715,7 +715,7 @@ function switchTab(tab: AppNavTab) {
     }
     if (fbUser) {
       if (!cloudDataRef.current) {
-        throw new Error("Still loading your Firestore profile — wait a moment and try again.");
+        throw new Error("Still loading your profile — wait a moment and try again.");
       }
       const next = structuredClone(cloudDataRef.current);
       if (typeof payload.name === "string") next.profile.name = payload.name.trim() || "Me";
@@ -757,7 +757,7 @@ function switchTab(tab: AppNavTab) {
       } else {
         await mutateCloud(() => next);
       }
-      flashToast("All changes saved to Firebase!");
+      flashToast("All changes saved!");
       return;
     }
     const res = await fetch("/api/settings", {
@@ -1210,7 +1210,7 @@ function switchTab(tab: AppNavTab) {
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[11px] font-extrabold text-[#2C2327]">
-                    {fbUser ? fbSummary?.displayName || fbUser.displayName || profile.name : "Settings & Sync"}
+                    {fbUser ? fbSummary?.displayName || fbUser.displayName || profile.name : "Settings & Account"}
                   </p>
                   <p className="truncate text-[9px] font-semibold text-[#8E7D83]">
                     {fbUser
@@ -1219,7 +1219,7 @@ function switchTab(tab: AppNavTab) {
                         : "Synced · Preferences"
                       : isFirebaseConfigured
                         ? "Sign in & preferences"
-                        : "Local JSON · Preferences"}
+                        : "Preferences"}
                   </p>
                 </div>
                 <Settings className="h-3.5 w-3.5 shrink-0 text-[#9B8A90]" />
@@ -1343,11 +1343,10 @@ function switchTab(tab: AppNavTab) {
             </div>
           )}
 
-          {/* Optional subtle persistence hint */}
+          {/* Optional subtle guest save notice */}
           {status.needsSetupWarning && (
             <div className="mb-3 rounded-2xl border border-[#F2D7BA] bg-[#FFF5E9]/90 px-3.5 py-2 text-center text-[11px] font-semibold text-[#8E5B35]">
-              Temporary memory mode — connect <strong>Firebase</strong> or{" "}
-              <strong>Vercel Blob</strong> to persist across reloads.
+              Sign in to keep your progress saved across devices.
             </div>
           )}
 

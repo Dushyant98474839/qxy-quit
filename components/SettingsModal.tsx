@@ -267,7 +267,7 @@ export function SettingsModal({
               Settings &amp; Profile
             </h2>
             <p className="text-xs font-medium text-[#827278]">
-              Everything in one place — saved straight to your DB
+              Everything in one place — saved to your account
             </p>
           </div>
           <button
@@ -303,7 +303,7 @@ export function SettingsModal({
                   </p>
                   <p className="inline-flex items-center gap-1 text-[10px] font-bold text-[#24805A]">
                     <ShieldCheck className="h-3 w-3" />
-                    Synced to Firebase
+                    Synced
                   </p>
                 </div>
               </div>
@@ -333,7 +333,7 @@ export function SettingsModal({
                 </div>
                 <div className="min-w-0">
                   <p className="truncate text-xs font-extrabold text-[#2C2327]">
-                    Cloud Sync &amp; Circle
+                    Account &amp; Circle
                   </p>
                   <p className="truncate text-[10px] font-medium text-[#7F6F75]">
                     Sign in to sync across devices &amp; add friends
@@ -708,7 +708,7 @@ export function SettingsModal({
                   Permanently delete your account?
                 </p>
                 <p className="text-[10px] font-medium leading-relaxed text-[#7E4C5C]">
-                  This removes your profile, logs, stories, cheers, and friend links from Firebase.
+                  This permanently removes your profile, logs, stories, cheers, and friend links.
                   Type <strong>DELETE</strong> to confirm.
                 </p>
                 <input

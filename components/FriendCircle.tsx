@@ -23,7 +23,6 @@ import {
   acceptFriendRequest,
   declineOrCancelRequest,
   fetchRecommendedUsersPage,
-  isFirebaseConfigured,
   removeFriendConnection,
   sendCloudCheer,
   sendFriendRequest,
@@ -319,7 +318,7 @@ export function FriendCircle({
             className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#2C2327] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#43353B]"
           >
             <Cloud className="h-3.5 w-3.5" />
-            {isFirebaseConfigured ? "Sign in / Sign up" : "Connect Firebase"}
+            Sign in / Sign up
           </button>
         </div>
       )}
