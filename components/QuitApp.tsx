@@ -1823,31 +1823,25 @@ export function QuitApp({
                 key={item.id}
                 type="button"
                 onClick={() => switchTab(item.id)}
-                aria-label="Home"
-                className="group relative flex flex-1 flex-col items-center justify-end pb-1"
+                aria-label={item.label}
+                title={item.label}
+                className="group relative flex flex-1 items-center justify-center"
               >
                 <span
-                  className={`relative -mt-6 flex h-[54px] w-[54px] items-center justify-center rounded-full ring-[4px] ring-white/95 transition duration-200 ${
+                  className={`relative -mt-2 flex h-12 w-12 items-center justify-center rounded-full ring-[3px] ring-white/95 transition duration-200 ${
                     active
-                      ? "scale-105 bg-gradient-to-br from-[#FF759E] to-[#DF4271] text-white shadow-[0_12px_26px_-6px_rgba(223,66,113,0.62)]"
-                      : "bg-gradient-to-br from-[#FFEBF1] to-[#FFD4E2] text-[#C83D68] shadow-[0_10px_22px_-8px_rgba(223,66,113,0.38)] group-hover:scale-105"
+                      ? "scale-105 bg-gradient-to-br from-[#FF759E] to-[#DF4271] text-white shadow-[0_10px_22px_-6px_rgba(223,66,113,0.58)]"
+                      : "bg-gradient-to-br from-[#FFEBF1] to-[#FFD4E2] text-[#C83D68] shadow-[0_8px_18px_-8px_rgba(223,66,113,0.38)] group-hover:scale-105"
                   }`}
                 >
                   <Icon className="h-[22px] w-[22px]" />
                   {health.retention.questsDoneCount < health.retention.dailyQuests.length && (
                     <span
-                      className={`absolute right-2.5 top-2.5 h-2 w-2 rounded-full ring-2 ${
+                      className={`absolute right-2 top-2 h-2 w-2 rounded-full ring-2 ${
                         active ? "bg-white ring-[#E95280]" : "bg-[#E84D7B] ring-[#FFE1EB]"
                       }`}
                     />
                   )}
-                </span>
-                <span
-                  className={`mt-0.5 text-[9px] font-extrabold ${
-                    active ? "text-[#CF3B69]" : "text-[#8C4E62]"
-                  }`}
-                >
-                  {item.label}
                 </span>
               </button>
             );
@@ -1857,17 +1851,18 @@ export function QuitApp({
               key={item.id}
               type="button"
               onClick={() => switchTab(item.id)}
-              className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-2 transition ${
+              aria-label={item.label}
+              title={item.label}
+              className={`relative flex flex-1 items-center justify-center rounded-full py-2.5 transition ${
                 active
                   ? "bg-[#2C2327] text-white shadow-sm"
                   : "text-[#7A6970] hover:text-[#2C2327]"
               }`}
             >
-              <Icon className="h-4 w-4" />
-              <span className="text-[9px] font-bold">{item.label}</span>
+              <Icon className="h-5 w-5" />
               {item.id === "circle" && (incomingRequests.length > 0 || friends.length > 0) && !active && (
                 <span
-                  className={`absolute right-3 top-1.5 h-2 w-2 rounded-full ${
+                  className={`absolute right-4 top-2 h-2 w-2 rounded-full ${
                     incomingRequests.length > 0 ? "bg-[#FF4F82]" : "bg-[#FF7CA0]"
                   }`}
                 />
