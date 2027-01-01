@@ -31,6 +31,7 @@ import {
 } from "@/lib/health";
 import {
   completeUserOnboarding,
+  createStory,
   deleteUserAccount,
   ensureUserWorkspace,
   isFirebaseConfigured,
@@ -55,11 +56,13 @@ import {
   PublicStatusResponse,
   QuitEvent,
   QuitStatusData,
+  StoryVisibility,
   UserMission,
 } from "@/lib/types";
 import { AuthModal } from "./AuthModal";
 import { AuthScreen } from "./AuthScreen";
 import { BreathingStudio } from "./BreathingStudio";
+import { CelebrationOverlay, CelebrationPayload } from "./CelebrationOverlay";
 import { FriendCircle } from "./FriendCircle";
 import { JournalView } from "./JournalView";
 import { LungMascot } from "./LungMascot";
@@ -177,6 +180,7 @@ export function QuitApp({
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [celebration, setCelebration] = useState<CelebrationPayload | null>(null);
 
   useEffect(() => {
     cloudDataRef.current = cloudData;
@@ -223,6 +227,43 @@ export function QuitApp({
     }
     prevQuestsRef.current = qDone;
   }, [status, soundEnabled]);
+
+  // Automatically celebrate whenever a brand-new badge unlocks! (Stored per-user in localStorage)
+  const badgesBaselineReadyRef = useRef(false);
+  useEffect(() => {
+    if (!status || !authReady || (isFirebaseConfigured && initialMode === "owner" && !fbUser)) return;
+    const storageKey = `oxy_seen_badges_${fbUser?.uid ?? "local"}`;
+    const unlocked = status.health.retention.badges.filter((b) => b.unlocked);
+
+    try {
+      const savedRaw = window.localStorage.getItem(storageKey);
+      if (!savedRaw) {
+        // First time on this device: snapshot currently unlocked badges quietly so old badges don't spam
+        window.localStorage.setItem(storageKey, JSON.stringify(unlocked.map((b) => b.id)));
+        badgesBaselineReadyRef.current = true;
+        return;
+      }
+      const seen = new Set<string>(JSON.parse(savedRaw) as string[]);
+      const newlyUnlocked = unlocked.find((b) => !seen.has(b.id));
+      if (newlyUnlocked) {
+        seen.add(newlyUnlocked.id);
+        window.localStorage.setItem(storageKey, JSON.stringify(Array.from(seen)));
+        playSoftChime("levelup", soundEnabled);
+        setBurst("sparkle");
+        setTimeout(() => setBurst((cur) => (cur === "sparkle" ? null : cur)), 2200);
+        setCelebration({
+          kind: "badge",
+          title: newlyUnlocked.title,
+          subtitle: newlyUnlocked.detail,
+          icon: newlyUnlocked.icon,
+          accent: newlyUnlocked.accent,
+        });
+      }
+      badgesBaselineReadyRef.current = true;
+    } catch {
+      // Ignore storage errors
+    }
+  }, [status, authReady, fbUser, initialMode, soundEnabled]);
 
   function switchTab(tab: AppNavTab) {
     if (tab !== activeTab) {
@@ -754,9 +795,16 @@ export function QuitApp({
       if (res.ok) setStatus((await res.json()) as PublicStatusResponse);
     }
     if (done) {
-      playSoftChime("quest", soundEnabled);
+      const mission = (status?.missions ?? []).find((m) => m.id === id);
+      playSoftChime("levelup", soundEnabled);
       triggerBurst("sparkle");
-      flashToast("Mission completed!");
+      setCelebration({
+        kind: "mission",
+        title: mission?.title || "Personal Mission",
+        subtitle: "You set a promise for yourself and kept it. Be proud of this step!",
+        imageUrl: mission?.imageUrl,
+        mission: mission ? { ...mission, done: true } : undefined,
+      });
     } else {
       playSoftChime("tap", soundEnabled);
     }
@@ -778,6 +826,50 @@ export function QuitApp({
     }
     playSoftChime("undo", soundEnabled);
     flashToast("Mission removed.");
+  }
+
+  async function handleShareMission(mission: UserMission, visibility: StoryVisibility) {
+    if (!fbUser || !fbSummaryRef.current || !cloudDataRef.current) {
+      flashToast("Sign in to share mission badges.");
+      return;
+    }
+    if (!mission.done || mission.sharedStoryId) {
+      flashToast("This mission badge has already been shared.");
+      return;
+    }
+
+    const storyText = mission.title
+      ? `Completed my mission: "${mission.title}"`
+      : "Completed a personal quit mission!";
+    const storyId = await createStory({
+      author: fbSummaryRef.current,
+      text: storyText,
+      imageUrl: mission.imageUrl,
+      visibility,
+      circleFriendUids: friends.map((f) => f.uid),
+      tag: "milestone",
+      isMissionBadge: true,
+      missionCategory: mission.category,
+    });
+
+    await mutateCloud((c) => {
+      const list = Array.isArray(c.missions) ? c.missions : [];
+      const item = list.find((m) => m.id === mission.id);
+      if (item && !item.sharedStoryId) {
+        item.sharedStoryId = storyId;
+        item.sharedVisibility = visibility;
+      }
+      c.missions = list;
+      return c;
+    });
+
+    playSoftChime("cheer", soundEnabled);
+    triggerBurst("sparkle");
+    flashToast(
+      visibility === "circle"
+        ? "Mission badge shared with your buddies!"
+        : "Mission badge shared globally!"
+    );
   }
 
   const allEvents = useMemo(
@@ -1583,10 +1675,12 @@ export function QuitApp({
               missions={status.missions ?? []}
               health={health}
               isOwner={isOwnerView}
+              canShareBadge={Boolean(fbUser)}
               soundEnabled={soundEnabled}
               onCheckIn={handleCheckIn}
               onAddMission={handleAddMission}
               onToggleMission={handleToggleMission}
+              onShareMission={handleShareMission}
               onDeleteMission={handleDeleteMission}
             />
           )}
@@ -1654,6 +1748,14 @@ export function QuitApp({
           </div>
         </div>
       )}
+
+      {/* Fullscreen Celebration Overlay for Completed Missions & Unlocked Badges */}
+      <CelebrationOverlay
+        celebration={celebration}
+        canShareMission={Boolean(fbUser)}
+        onClose={() => setCelebration(null)}
+        onShareMission={handleShareMission}
+      />
 
       {/* Floating Toast */}
       {toast && (

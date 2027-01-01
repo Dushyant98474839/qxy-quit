@@ -9,7 +9,9 @@ import {
   Loader2,
   Lock,
   Send,
+  Sparkles,
   Trash2,
+  Trophy,
   Users,
   X,
 } from "lucide-react";
@@ -419,6 +421,181 @@ export function StoriesSection({
             const tagDef = STORY_TAGS.find((t) => t.id === story.tag);
             const flag = getCountryFlag(story.authorCountry);
 
+            const isMissionCard =
+              Boolean(story.isMissionBadge) ||
+              story.text.startsWith("Completed my mission:") ||
+              story.text === "Completed a personal quit mission!";
+            const cleanMissionTitle = story.text
+              .replace(/^Completed my mission:\s*"?/, "")
+              .replace(/"$/, "");
+
+            if (isMissionCard) {
+              return (
+                <article
+                  key={story.id}
+                  className="badge-shimmer relative overflow-hidden rounded-[32px] border border-[#F0D38C] p-5 shadow-[0_22px_50px_-24px_rgba(202,146,38,0.34)] transition hover:-translate-y-0.5 sm:p-6"
+                  style={{
+                    background:
+                      "radial-gradient(circle at 50% 0%, rgba(255,223,128,0.48) 0%, rgba(255,245,222,0.75) 38%, rgba(255,242,247,0.92) 72%, rgba(235,250,242,0.96) 100%)",
+                  }}
+                >
+                  {/* Floating celebratory sparkles & confetti flecks */}
+                  <span className="confetti-spark-1 pointer-events-none absolute left-5 top-5 text-sm text-[#E5A324]">
+                    ✦
+                  </span>
+                  <span className="confetti-spark-2 pointer-events-none absolute right-8 top-6 text-base text-[#F06D94]">
+                    ✧
+                  </span>
+                  <span className="confetti-spark-3 pointer-events-none absolute left-10 bottom-16 text-xs text-[#39A97E]">
+                    ●
+                  </span>
+                  <span className="confetti-spark-1 pointer-events-none absolute right-14 bottom-20 h-2 w-2 rounded-sm bg-[#FFD166] rotate-12" />
+                  <span className="confetti-spark-2 pointer-events-none absolute right-6 top-1/2 h-2.5 w-1 rounded-full bg-[#FF8FAB] -rotate-45" />
+
+                  {/* Author header row */}
+                  <div className="relative z-10 flex items-start justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSoftChime("pop", soundEnabled);
+                        onAuthorClick?.(story.authorUid, {
+                          uid: story.authorUid,
+                          displayName: story.authorName,
+                          username: story.authorUsername,
+                          photoURL: story.authorPhotoURL ?? null,
+                          country: story.authorCountry,
+                          score: story.authorScore,
+                          stageId: story.authorStageId,
+                          stageLabel: "In progress",
+                          streakAnchorMs: Date.now(),
+                          cigsToday: 0,
+                          bestStreakDays: story.authorStreakDays,
+                          netCleanScore: story.authorStreakDays,
+                          moodMessage: "",
+                          updatedAt: story.createdAt,
+                        });
+                      }}
+                      className="flex min-w-0 items-center gap-2.5 text-left"
+                    >
+                      <MiniLungAvatar
+                        stageId={story.authorStageId}
+                        score={story.authorScore}
+                        size={40}
+                      />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="truncate text-xs font-extrabold text-[#2C2327] hover:underline">
+                            {story.authorName}
+                          </p>
+                          {flag && <span className="text-xs">{flag}</span>}
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-extrabold ${
+                              story.visibility === "circle"
+                                ? "bg-[#FFEDF3]/90 text-[#B83E67]"
+                                : "bg-white/85 text-[#3574AD]"
+                            }`}
+                          >
+                            {story.visibility === "circle" ? (
+                              <>
+                                <Lock className="h-2.5 w-2.5" />
+                                Circle
+                              </>
+                            ) : (
+                              <>
+                                <Globe className="h-2.5 w-2.5" />
+                                Public
+                              </>
+                            )}
+                          </span>
+                        </div>
+                        <p className="text-[10px] font-semibold text-[#8A756A]">
+                          @{story.authorUsername} · {formatRelative(story.createdAt)}
+                        </p>
+                      </div>
+                    </button>
+
+                    {isMine && (
+                      <button
+                        type="button"
+                        onClick={() => void handleDelete(story)}
+                        className="shrink-0 rounded-full p-1.5 text-[#B49A7D] transition hover:bg-white/60 hover:text-[#C85673]"
+                        aria-label="Delete story"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Centerpiece Gold Trophy Medallion */}
+                  <div className="relative z-10 mt-4 flex flex-col items-center text-center">
+                    <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-[#FFE596] via-[#F7BE45] to-[#D98C1A] shadow-[0_12px_28px_-8px_rgba(217,140,26,0.65)] ring-4 ring-white/90">
+                      <div className="absolute -inset-2 rounded-full border border-dashed border-[#E6B84C]/65" />
+                      <Trophy className="h-7 w-7 text-white drop-shadow-sm" />
+                    </div>
+
+                    <span className="mt-3 inline-flex items-center gap-1 rounded-full bg-[#FFFDF8]/90 px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#9B6210] shadow-xs">
+                      <Sparkles className="h-3 w-3 text-[#E59D1A]" />
+                      Mission Accomplished
+                    </span>
+
+                    <h4 className="font-display mt-2.5 max-w-md text-xl font-bold leading-tight text-[#2C2017] sm:text-2xl">
+                      &ldquo;{cleanMissionTitle}&rdquo;
+                    </h4>
+
+                    {story.missionCategory && (
+                      <span className="mt-2 rounded-full bg-white/80 px-2.5 py-0.5 text-[10px] font-bold capitalize text-[#7E5A28]">
+                        {story.missionCategory === "family" ? "Loved ones" : story.missionCategory}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Attached mission photo */}
+                  {story.imageUrl && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSoftChime("pop", soundEnabled);
+                        setLightboxUrl(story.imageUrl!);
+                      }}
+                      className="relative z-10 mt-4 block w-full overflow-hidden rounded-2xl border-2 border-white/90 bg-white shadow-sm transition hover:opacity-95"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={story.imageUrl}
+                        alt={cleanMissionTitle}
+                        className="max-h-80 w-full object-cover"
+                      />
+                    </button>
+                  )}
+
+                  {/* Celebratory Footer */}
+                  <div className="relative z-10 mt-4 flex items-center justify-between border-t border-[#ECCF96]/60 pt-3">
+                    <button
+                      type="button"
+                      onClick={() => void handleLike(story)}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-extrabold transition active:scale-95 ${
+                        liked
+                          ? "bg-gradient-to-r from-[#FF7DA0] to-[#F4B441] text-white shadow-sm"
+                          : "bg-white/90 text-[#8A5A1A] shadow-xs hover:bg-white"
+                      }`}
+                    >
+                      <Heart
+                        className={`h-3.5 w-3.5 ${liked ? "fill-white text-white" : "text-[#E06A8A]"}`}
+                      />
+                      <span>{story.likes?.length ?? 0}</span>
+                      <span>{liked ? "Celebrated!" : "Celebrate"}</span>
+                    </button>
+
+                    {story.authorStreakDays > 0 && (
+                      <span className="rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-extrabold text-[#267F59]">
+                        🔥 Best streak: {story.authorStreakDays}d
+                      </span>
+                    )}
+                  </div>
+                </article>
+              );
+            }
+
             return (
               <article
                 key={story.id}
@@ -499,13 +676,20 @@ export function StoriesSection({
                   )}
                 </div>
 
-                {tagDef && (
-                  <span
-                    className={`mt-3 inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold ${tagDef.color}`}
-                  >
-                    {tagDef.label}
-                  </span>
-                )}
+                <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                  {story.isMissionBadge && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#FFF3D1] to-[#FFE7BA] px-2.5 py-0.5 text-[10px] font-extrabold text-[#9A6010] border border-[#F3D89A]">
+                      🏆 Mission Complete
+                    </span>
+                  )}
+                  {tagDef && !story.isMissionBadge && (
+                    <span
+                      className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold ${tagDef.color}`}
+                    >
+                      {tagDef.label}
+                    </span>
+                  )}
+                </div>
 
                 {story.text && (
                   <p className="mt-2.5 whitespace-pre-wrap text-[13px] font-medium leading-relaxed text-[#382C31]">

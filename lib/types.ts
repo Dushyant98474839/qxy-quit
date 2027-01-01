@@ -50,6 +50,8 @@ export interface UserMission {
   done: boolean;
   createdAt: string;
   completedAt?: string;
+  sharedStoryId?: string;
+  sharedVisibility?: StoryVisibility;
 }
 
 export interface QuitStatusData {
@@ -334,6 +336,8 @@ export interface CommunityStory {
   text: string;
   imageUrl?: string;
   tag?: StoryTag;
+  isMissionBadge?: boolean;
+  missionCategory?: MissionCategory;
   likes: string[];
   createdAt: string;
 }

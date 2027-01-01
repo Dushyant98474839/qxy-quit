@@ -6,11 +6,13 @@ import {
   Check,
   Compass,
   Flame,
+  Globe,
   Heart,
   ImagePlus,
   Loader2,
   Plus,
   RefreshCw,
+  Share2,
   Shield,
   Sparkles,
   Sun,
@@ -27,6 +29,7 @@ import {
   MissionCategory,
   MoodId,
   QuitEvent,
+  StoryVisibility,
   UserMission,
 } from "@/lib/types";
 
@@ -35,10 +38,12 @@ interface JournalViewProps {
   missions: UserMission[];
   health: ComputedHealth;
   isOwner: boolean;
+  canShareBadge?: boolean;
   soundEnabled?: boolean;
   onCheckIn: (mood: MoodId, cravingLevel: number, note: string) => Promise<void>;
   onAddMission: (title: string, category: MissionCategory, imageUrl?: string) => Promise<void>;
   onToggleMission: (id: string, done: boolean) => Promise<void>;
+  onShareMission?: (mission: UserMission, visibility: StoryVisibility) => Promise<void>;
   onDeleteMission: (id: string) => Promise<void>;
 }
 
@@ -125,10 +130,12 @@ export function JournalView({
   missions,
   health,
   isOwner,
+  canShareBadge = false,
   soundEnabled = true,
   onCheckIn,
   onAddMission,
   onToggleMission,
+  onShareMission,
   onDeleteMission,
 }: JournalViewProps) {
   const [subTab, setSubTab] = useState<"missions" | "checkin" | "badges">("missions");
@@ -142,6 +149,9 @@ export function JournalView({
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [spotlightIdx, setSpotlightIdx] = useState(0);
   const [busyMission, setBusyMission] = useState(false);
+  const [confirmDoneId, setConfirmDoneId] = useState<string | null>(null);
+  const [sharingId, setSharingId] = useState<string | null>(null);
+  const [shareBusyId, setShareBusyId] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -431,54 +441,93 @@ export function JournalView({
                   return (
                     <div
                       key={m.id}
-                      className="flex items-start justify-between gap-2.5 rounded-2xl border border-[#F0E5E8] bg-white/85 p-3.5 transition hover:bg-white"
+                      className="rounded-2xl border border-[#F0E5E8] bg-white/85 p-3.5 transition hover:bg-white"
                     >
-                      <button
-                        type="button"
-                        disabled={!isOwner}
-                        onClick={() => void onToggleMission(m.id, true)}
-                        className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-[#DECED3] bg-white transition hover:border-[#37A97C]"
-                        aria-label="Mark mission done"
-                        title="Mark as done"
-                      />
-                      <div className="min-w-0 flex-1">
-                        {m.title && (
-                          <p className="text-xs font-bold leading-snug text-[#2C2327]">
-                            {m.title}
-                          </p>
-                        )}
-                        {m.imageUrl && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              playSoftChime("pop", soundEnabled);
-                              setLightboxUrl(m.imageUrl!);
-                            }}
-                            className="mt-2 block w-full overflow-hidden rounded-xl border border-[#EFE5E8]"
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={m.imageUrl}
-                              alt={m.title || "Mission photo"}
-                              className="max-h-48 w-full object-cover"
-                            />
-                          </button>
-                        )}
-                        <span
-                          className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[9px] font-bold ${cat.style}`}
-                        >
-                          {cat.label}
-                        </span>
-                      </div>
-                      {isOwner && (
+                      <div className="flex items-start justify-between gap-2.5">
                         <button
                           type="button"
-                          onClick={() => void onDeleteMission(m.id)}
-                          className="shrink-0 rounded-full p-1.5 text-[#BCAAB0] transition hover:bg-[#FDECEF] hover:text-[#C85673]"
-                          aria-label="Delete mission"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                          disabled={!isOwner}
+                          onClick={() => {
+                            playSoftChime("pop", soundEnabled);
+                            setConfirmDoneId((cur) => (cur === m.id ? null : m.id));
+                          }}
+                          className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 bg-white transition ${
+                            confirmDoneId === m.id
+                              ? "border-[#37A97C] bg-[#ECF8F2]"
+                              : "border-[#DECED3] hover:border-[#37A97C]"
+                          }`}
+                          aria-label="Mark mission done"
+                          title="Mark as done"
+                        />
+                        <div className="min-w-0 flex-1">
+                          {m.title && (
+                            <p className="text-xs font-bold leading-snug text-[#2C2327]">
+                              {m.title}
+                            </p>
+                          )}
+                          {m.imageUrl && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playSoftChime("pop", soundEnabled);
+                                setLightboxUrl(m.imageUrl!);
+                              }}
+                              className="mt-2 block w-full overflow-hidden rounded-xl border border-[#EFE5E8]"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={m.imageUrl}
+                                alt={m.title || "Mission photo"}
+                                className="max-h-48 w-full object-cover"
+                              />
+                            </button>
+                          )}
+                          <span
+                            className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[9px] font-bold ${cat.style}`}
+                          >
+                            {cat.label}
+                          </span>
+                        </div>
+                        {isOwner && (
+                          <button
+                            type="button"
+                            onClick={() => void onDeleteMission(m.id)}
+                            className="shrink-0 rounded-full p-1.5 text-[#BCAAB0] transition hover:bg-[#FDECEF] hover:text-[#C85673]"
+                            aria-label="Delete mission"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+
+                      {confirmDoneId === m.id && (
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#C9EEDB] bg-[#F2FBF6] px-3 py-2">
+                          <span className="text-[11px] font-bold text-[#246E4E]">
+                            Mark this mission as done?
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playSoftChime("tap", soundEnabled);
+                                setConfirmDoneId(null);
+                              }}
+                              className="rounded-full px-2.5 py-1 text-[10px] font-bold text-[#6F5E64] hover:bg-white/80"
+                            >
+                              Not yet
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setConfirmDoneId(null);
+                                void onToggleMission(m.id, true);
+                              }}
+                              className="rounded-full bg-[#2E9D70] px-3 py-1 text-[10px] font-extrabold text-white transition hover:bg-[#25855E]"
+                            >
+                              Yes, done!
+                            </button>
+                          </div>
+                        </div>
                       )}
                     </div>
                   );
@@ -535,6 +584,78 @@ export function JournalView({
                                 day: "numeric",
                               })}
                             </p>
+                          )}
+
+                          {/* One-time Share Badge control */}
+                          {isOwner && canShareBadge && onShareMission && (
+                            <div className="mt-2">
+                              {m.sharedStoryId ? (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-0.5 text-[9px] font-extrabold text-[#2E8560] border border-[#C3E9D6]">
+                                  {m.sharedVisibility === "circle" ? (
+                                    <Users className="h-2.5 w-2.5" />
+                                  ) : (
+                                    <Globe className="h-2.5 w-2.5" />
+                                  )}
+                                  Shared · {m.sharedVisibility === "circle" ? "Buddies" : "Global"}
+                                </span>
+                              ) : sharingId === m.id ? (
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={shareBusyId === m.id}
+                                    onClick={async () => {
+                                      setShareBusyId(m.id);
+                                      try {
+                                        await onShareMission(m, "public");
+                                        setSharingId(null);
+                                      } finally {
+                                        setShareBusyId(null);
+                                      }
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-full bg-[#2C2327] px-2.5 py-1 text-[10px] font-bold text-white transition hover:bg-[#43353B] disabled:opacity-50"
+                                  >
+                                    <Globe className="h-2.5 w-2.5" />
+                                    Everyone
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={shareBusyId === m.id}
+                                    onClick={async () => {
+                                      setShareBusyId(m.id);
+                                      try {
+                                        await onShareMission(m, "circle");
+                                        setSharingId(null);
+                                      } finally {
+                                        setShareBusyId(null);
+                                      }
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-full bg-[#FFE7EF] px-2.5 py-1 text-[10px] font-bold text-[#B84068] transition hover:bg-[#FFD6E4] disabled:opacity-50"
+                                  >
+                                    <Users className="h-2.5 w-2.5" />
+                                    Buddies only
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setSharingId(null)}
+                                    className="px-1.5 py-1 text-[10px] font-bold text-[#7A6970]"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    playSoftChime("pop", soundEnabled);
+                                    setSharingId(m.id);
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-full border border-[#BFE6D2] bg-white px-2.5 py-1 text-[10px] font-extrabold text-[#237B56] transition hover:bg-[#EAF8F1]"
+                                >
+                                  <Share2 className="h-2.5 w-2.5" />
+                                  Share badge (once)
+                                </button>
+                              )}
+                            </div>
                           )}
                         </div>
                         {isOwner && (

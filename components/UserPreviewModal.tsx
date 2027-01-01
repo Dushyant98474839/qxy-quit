@@ -10,6 +10,7 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
+  Trophy,
   UserCheck,
   UserPlus,
   X,
@@ -342,6 +343,89 @@ export function UserPreviewModal({
                   stories.map((story) => {
                     const tagDef = story.tag ? TAG_META[story.tag] : null;
                     const liked = Boolean(viewerUid && story.likes?.includes(viewerUid));
+                    const isMissionCard =
+                      Boolean(story.isMissionBadge) ||
+                      story.text.startsWith("Completed my mission:") ||
+                      story.text === "Completed a personal quit mission!";
+                    const cleanMissionTitle = story.text
+                      .replace(/^Completed my mission:\s*"?/, "")
+                      .replace(/"$/, "");
+
+                    if (isMissionCard) {
+                      return (
+                        <article
+                          key={story.id}
+                          className="badge-shimmer relative overflow-hidden rounded-2xl border border-[#F0D38C] p-4 text-center shadow-sm"
+                          style={{
+                            background:
+                              "radial-gradient(circle at 50% 0%, rgba(255,223,128,0.45) 0%, rgba(255,245,222,0.75) 45%, rgba(255,242,247,0.92) 100%)",
+                          }}
+                        >
+                          <div className="relative z-10 flex items-center justify-between text-[9px] font-extrabold">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-white/85 px-2 py-0.5 text-[#9B6210]">
+                              {story.visibility === "circle" ? (
+                                <>
+                                  <Lock className="h-2.5 w-2.5" />
+                                  Circle
+                                </>
+                              ) : (
+                                <>
+                                  <Globe className="h-2.5 w-2.5" />
+                                  Public
+                                </>
+                              )}
+                            </span>
+                            <span className="text-[#957A58]">{formatRelative(story.createdAt)}</span>
+                          </div>
+
+                          <div className="relative z-10 mx-auto mt-2.5 flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-[#FFE596] via-[#F7BE45] to-[#D98C1A] shadow-md ring-2 ring-white">
+                            <Trophy className="h-5 w-5 text-white" />
+                          </div>
+                          <p className="relative z-10 mt-2 text-[9px] font-extrabold uppercase tracking-[0.14em] text-[#9B6210]">
+                            Mission Accomplished
+                          </p>
+                          <p className="font-display relative z-10 mt-1 text-base font-bold text-[#2C2017]">
+                            &ldquo;{cleanMissionTitle}&rdquo;
+                          </p>
+
+                          {story.imageUrl && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playSoftChime("pop", soundEnabled);
+                                setLightboxUrl(story.imageUrl!);
+                              }}
+                              className="relative z-10 mt-2.5 block w-full overflow-hidden rounded-xl border border-white"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={story.imageUrl}
+                                alt={cleanMissionTitle}
+                                className="max-h-44 w-full object-cover"
+                              />
+                            </button>
+                          )}
+
+                          <div className="relative z-10 mt-3 flex justify-center">
+                            <button
+                              type="button"
+                              onClick={() => void handleLike(story)}
+                              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[10px] font-extrabold transition ${
+                                liked
+                                  ? "bg-gradient-to-r from-[#FF7DA0] to-[#F4B441] text-white"
+                                  : "bg-white/90 text-[#8A5A1A] shadow-xs"
+                              }`}
+                            >
+                              <Heart
+                                className={`h-3 w-3 ${liked ? "fill-white text-white" : "text-[#E06A8A]"}`}
+                              />
+                              {story.likes?.length ?? 0} {liked ? "Celebrated!" : "Celebrate"}
+                            </button>
+                          </div>
+                        </article>
+                      );
+                    }
+
                     return (
                       <article
                         key={story.id}
@@ -372,13 +456,20 @@ export function UserPreviewModal({
                           </span>
                         </div>
 
-                        {tagDef && (
-                          <span
-                            className={`mt-2 inline-block rounded-full px-2 py-0.5 text-[9px] font-bold ${tagDef.color}`}
-                          >
-                            {tagDef.label}
-                          </span>
-                        )}
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                          {story.isMissionBadge && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-[#F3D89A] bg-[#FFF3D1] px-2 py-0.5 text-[9px] font-extrabold text-[#9A6010]">
+                              🏆 Mission Complete
+                            </span>
+                          )}
+                          {tagDef && !story.isMissionBadge && (
+                            <span
+                              className={`inline-block rounded-full px-2 py-0.5 text-[9px] font-bold ${tagDef.color}`}
+                            >
+                              {tagDef.label}
+                            </span>
+                          )}
+                        </div>
 
                         {story.text && (
                           <p className="mt-2 whitespace-pre-wrap text-xs font-medium leading-relaxed text-[#382C31]">

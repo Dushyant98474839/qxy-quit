@@ -37,6 +37,7 @@ import {
   FriendRequest,
   FriendSummary,
   MedicalConditionId,
+  MissionCategory,
   OnboardingProfileInput,
   QuitEvent,
   QuitStatusData,
@@ -814,7 +815,9 @@ export async function createStory(args: {
   visibility: StoryVisibility;
   circleFriendUids: string[];
   tag?: StoryTag;
-}): Promise<void> {
+  isMissionBadge?: boolean;
+  missionCategory?: MissionCategory;
+}): Promise<string> {
   const db = getFirebaseDb();
   if (!db) throw new Error("Firebase is not configured.");
 
@@ -844,11 +847,14 @@ export async function createStory(args: {
     text: cleanText,
     ...(cleanImage ? { imageUrl: cleanImage } : {}),
     ...(args.tag ? { tag: args.tag } : {}),
+    ...(args.isMissionBadge ? { isMissionBadge: true } : {}),
+    ...(args.missionCategory ? { missionCategory: args.missionCategory } : {}),
     likes: [],
     createdAt: now,
   };
 
   await setDoc(doc(db, "stories", id), payload);
+  return id;
 }
 
 export async function deleteStory(storyId: string): Promise<void> {
