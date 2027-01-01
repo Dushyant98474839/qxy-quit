@@ -73,6 +73,7 @@ export function UserPreviewModal({
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<"progress" | "stories">("progress");
   const [stories, setStories] = useState<CommunityStory[]>([]);
+  const [visibleStoriesCount, setVisibleStoriesCount] = useState(4);
   const [loadingStories, setLoadingStories] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [cheerEmoji, setCheerEmoji] = useState("💗");
@@ -84,6 +85,7 @@ export function UserPreviewModal({
       return;
     }
     setTab("progress");
+    setVisibleStoriesCount(4);
     setLoadingStories(true);
     const unsub = subscribeUserStories(user.uid, viewerUid, (list) => {
       setStories(list);
@@ -340,7 +342,8 @@ export function UserPreviewModal({
                     </p>
                   </div>
                 ) : (
-                  stories.map((story) => {
+                  <>
+                  {stories.slice(0, visibleStoriesCount).map((story) => {
                     const tagDef = story.tag ? TAG_META[story.tag] : null;
                     const liked = Boolean(viewerUid && story.likes?.includes(viewerUid));
                     const isMissionCard =
@@ -401,6 +404,8 @@ export function UserPreviewModal({
                               <img
                                 src={story.imageUrl}
                                 alt={cleanMissionTitle}
+                                loading="lazy"
+                                decoding="async"
                                 className="max-h-44 w-full object-cover"
                               />
                             </button>
@@ -490,6 +495,8 @@ export function UserPreviewModal({
                             <img
                               src={story.imageUrl}
                               alt="Story photo"
+                              loading="lazy"
+                              decoding="async"
                               className="max-h-52 w-full object-cover"
                             />
                           </button>
@@ -513,7 +520,20 @@ export function UserPreviewModal({
                         </div>
                       </article>
                     );
-                  })
+                  })}
+                  {stories.length > visibleStoriesCount && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSoftChime("tap", soundEnabled);
+                        setVisibleStoriesCount((c) => c + 4);
+                      }}
+                      className="w-full rounded-full bg-[#F5EEEC] py-2 text-[11px] font-bold text-[#5C4B51] transition hover:bg-[#EBE0DD]"
+                    >
+                      Show more ({stories.length - visibleStoriesCount} left)
+                    </button>
+                  )}
+                  </>
                 )}
               </div>
             )}

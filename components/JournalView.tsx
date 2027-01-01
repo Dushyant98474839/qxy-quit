@@ -292,6 +292,8 @@ export function JournalView({
                       <img
                         src={spotlight.imageUrl}
                         alt={spotlight.title || "Mission reminder"}
+                        loading="lazy"
+                        decoding="async"
                         className="max-h-44 w-full object-cover"
                       />
                     </button>
@@ -478,6 +480,8 @@ export function JournalView({
                               <img
                                 src={m.imageUrl}
                                 alt={m.title || "Mission photo"}
+                                loading="lazy"
+                                decoding="async"
                                 className="max-h-48 w-full object-cover"
                               />
                             </button>
@@ -572,6 +576,8 @@ export function JournalView({
                               <img
                                 src={m.imageUrl}
                                 alt={m.title || "Completed mission photo"}
+                                loading="lazy"
+                                decoding="async"
                                 className="max-h-36 w-full object-cover"
                               />
                             </button>

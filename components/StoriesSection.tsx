@@ -116,6 +116,8 @@ export function StoriesSection({
 }: StoriesSectionProps) {
   const [stories, setStories] = useState<CommunityStory[]>([]);
   const [filter, setFilter] = useState<"all" | "public" | "circle">("all");
+  const [visibleCount, setVisibleCount] = useState(6);
+  const [fetchLimit, setFetchLimit] = useState(18);
   const [text, setText] = useState("");
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [processingImg, setProcessingImg] = useState(false);
@@ -124,14 +126,14 @@ export function StoriesSection({
   const [tag, setTag] = useState<StoryTag | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!user) {
-      // Guests can always browse public stories live!
-      return subscribePublicStories((list) => setStories(list));
+      return subscribePublicStories((list) => setStories(list), fetchLimit);
     }
-    return subscribeStories(user.uid, (list) => setStories(list));
-  }, [user]);
+    return subscribeStories(user.uid, (list) => setStories(list), fetchLimit);
+  }, [user, fetchLimit]);
 
   useEffect(() => {
     if (!lightboxUrl) return;
@@ -146,6 +148,31 @@ export function StoriesSection({
     if (filter === "all") return stories;
     return stories.filter((s) => s.visibility === filter);
   }, [stories, filter]);
+
+  const visibleStories = useMemo(
+    () => filtered.slice(0, visibleCount),
+    [filtered, visibleCount]
+  );
+  const hasMoreStories = filtered.length > visibleCount || stories.length >= fetchLimit;
+
+  // Lazy-load next batch automatically when scrolling near bottom
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || !hasMoreStories) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((c) => c + 6);
+          if (visibleCount + 6 >= fetchLimit) {
+            setFetchLimit((l) => l + 18);
+          }
+        }
+      },
+      { rootMargin: "220px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasMoreStories, visibleCount, fetchLimit]);
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -405,6 +432,7 @@ export function StoriesSection({
               onClick={() => {
                 playSoftChime("tap", soundEnabled);
                 setFilter(f.id);
+                setVisibleCount(6);
               }}
               className={`rounded-full px-3 py-1 transition ${
                 filter === f.id
@@ -438,7 +466,7 @@ export function StoriesSection({
         </div>
       ) : (
         <div className="space-y-3">
-          {filtered.map((story) => {
+          {visibleStories.map((story) => {
             const isMine = user?.uid === story.authorUid;
             const liked = Boolean(user && story.likes?.includes(user.uid));
             const tagDef = STORY_TAGS.find((t) => t.id === story.tag);
@@ -586,6 +614,8 @@ export function StoriesSection({
                       <img
                         src={story.imageUrl}
                         alt={cleanMissionTitle}
+                        loading="lazy"
+                        decoding="async"
                         className="max-h-80 w-full object-cover"
                       />
                     </button>
@@ -733,6 +763,8 @@ export function StoriesSection({
                     <img
                       src={story.imageUrl}
                       alt={`${story.authorName}'s story photo`}
+                      loading="lazy"
+                      decoding="async"
                       className="max-h-80 w-full object-cover"
                     />
                   </button>
@@ -764,6 +796,25 @@ export function StoriesSection({
               </article>
             );
           })}
+
+          {/* Lazy-load scroll sentinel + manual Load more button */}
+          {hasMoreStories && (
+            <div ref={sentinelRef} className="flex justify-center pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  playSoftChime("tap", soundEnabled);
+                  setVisibleCount((c) => c + 6);
+                  if (visibleCount + 6 >= fetchLimit) {
+                    setFetchLimit((l) => l + 18);
+                  }
+                }}
+                className="rounded-full border border-[#E7DDE0] bg-white/85 px-5 py-2 text-xs font-bold text-[#5C4B51] shadow-xs transition hover:bg-white"
+              >
+                Load more stories
+              </button>
+            </div>
+          )}
         </div>
       )}
 

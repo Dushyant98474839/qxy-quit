@@ -91,9 +91,9 @@ const BOOP_LINES = [
 ];
 
 const NAV_ITEMS: { id: AppNavTab; label: string; icon: typeof Home }[] = [
-  { id: "home", label: "Home", icon: Home },
-  { id: "recovery", label: "Recovery", icon: HeartPulse },
   { id: "calendar", label: "Calendar", icon: CalendarDays },
+  { id: "recovery", label: "Recovery", icon: HeartPulse },
+  { id: "home", label: "Home", icon: Home },
   { id: "circle", label: "Circle", icon: Users },
   { id: "journal", label: "Journal", icon: BookOpen },
 ];
@@ -1066,18 +1066,23 @@ export function QuitApp({
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const active = activeTab === item.id;
+                const isHome = item.id === "home";
                 return (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => switchTab(item.id)}
-                    className={`flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-xs font-bold transition ${
-                      active
-                        ? "bg-[#2C2327] text-white shadow-sm"
-                        : "text-[#6D5C62] hover:bg-white/80 hover:text-[#2C2327]"
+                    className={`flex items-center gap-3 rounded-2xl px-3.5 text-left text-xs transition ${
+                      isHome
+                        ? active
+                          ? "my-1 bg-gradient-to-r from-[#FF6F9A] to-[#DF4271] py-3 font-extrabold text-white shadow-[0_10px_24px_-8px_rgba(223,66,113,0.58)] ring-2 ring-[#FFD4E1]"
+                          : "my-1 border border-[#F5CBD9] bg-gradient-to-r from-[#FFF1F5] to-[#FFE4EC] py-3 font-extrabold text-[#B8385F] shadow-[0_6px_16px_-10px_rgba(223,66,113,0.45)] hover:from-[#FFE8EF] hover:to-[#FFD8E4]"
+                        : active
+                          ? "bg-[#2C2327] py-2.5 font-bold text-white shadow-sm"
+                          : "py-2.5 font-bold text-[#6D5C62] hover:bg-white/80 hover:text-[#2C2327]"
                     }`}
                   >
-                    <Icon className="h-4 w-4 shrink-0" />
+                    <Icon className={`shrink-0 ${isHome ? "h-[18px] w-[18px]" : "h-4 w-4"}`} />
                     <span className="flex-1">{item.label}</span>
                     {item.id === "circle" && (incomingRequests.length > 0 || friends.length > 0) && (
                       <span
@@ -1092,10 +1097,10 @@ export function QuitApp({
                         {incomingRequests.length > 0 ? incomingRequests.length : friends.length}
                       </span>
                     )}
-                    {item.id === "home" && health.retention.questsDoneCount < health.retention.dailyQuests.length && (
+                    {isHome && health.retention.questsDoneCount < health.retention.dailyQuests.length && (
                       <span
                         className={`h-2 w-2 rounded-full ${
-                          active ? "bg-[#7AD0A8]" : "bg-[#E88CA6]"
+                          active ? "bg-white" : "bg-[#E84D7B]"
                         }`}
                       />
                     )}
@@ -1812,6 +1817,41 @@ export function QuitApp({
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
+          if (item.id === "home") {
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => switchTab(item.id)}
+                aria-label="Home"
+                className="group relative flex flex-1 flex-col items-center justify-end pb-1"
+              >
+                <span
+                  className={`relative -mt-6 flex h-[54px] w-[54px] items-center justify-center rounded-full ring-[4px] ring-white/95 transition duration-200 ${
+                    active
+                      ? "scale-105 bg-gradient-to-br from-[#FF759E] to-[#DF4271] text-white shadow-[0_12px_26px_-6px_rgba(223,66,113,0.62)]"
+                      : "bg-gradient-to-br from-[#FFEBF1] to-[#FFD4E2] text-[#C83D68] shadow-[0_10px_22px_-8px_rgba(223,66,113,0.38)] group-hover:scale-105"
+                  }`}
+                >
+                  <Icon className="h-[22px] w-[22px]" />
+                  {health.retention.questsDoneCount < health.retention.dailyQuests.length && (
+                    <span
+                      className={`absolute right-2.5 top-2.5 h-2 w-2 rounded-full ring-2 ${
+                        active ? "bg-white ring-[#E95280]" : "bg-[#E84D7B] ring-[#FFE1EB]"
+                      }`}
+                    />
+                  )}
+                </span>
+                <span
+                  className={`mt-0.5 text-[9px] font-extrabold ${
+                    active ? "text-[#CF3B69]" : "text-[#8C4E62]"
+                  }`}
+                >
+                  {item.label}
+                </span>
+              </button>
+            );
+          }
           return (
             <button
               key={item.id}

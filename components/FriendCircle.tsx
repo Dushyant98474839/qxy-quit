@@ -18,10 +18,11 @@ import {
   X,
 } from "lucide-react";
 import { formatDuration } from "@/lib/health";
+import { DocumentSnapshot } from "firebase/firestore";
 import {
   acceptFriendRequest,
   declineOrCancelRequest,
-  fetchRecommendedUsers,
+  fetchRecommendedUsersPage,
   isFirebaseConfigured,
   removeFriendConnection,
   sendCloudCheer,
@@ -67,6 +68,9 @@ export function FriendCircle({
   const [recommended, setRecommended] = useState<FriendSummary[]>([]);
   const [loadingRecs, setLoadingRecs] = useState(false);
   const [recOffset, setRecOffset] = useState(0);
+  const [recCursor, setRecCursor] = useState<DocumentSnapshot | null>(null);
+  const [recHasMore, setRecHasMore] = useState(false);
+  const [loadingMoreRecs, setLoadingMoreRecs] = useState(false);
   const [busyUid, setBusyUid] = useState<string | null>(null);
   const [previewUser, setPreviewUser] = useState<FriendSummary | null>(null);
 
@@ -96,18 +100,39 @@ export function FriendCircle({
   const loadRecs = useCallback(async () => {
     if (!user || !mySummary) {
       setRecommended([]);
+      setRecCursor(null);
+      setRecHasMore(false);
       return;
     }
     setLoadingRecs(true);
     try {
-      const list = await fetchRecommendedUsers(mySummary, friendUids, search);
-      setRecommended(list);
+      const page = await fetchRecommendedUsersPage(mySummary, friendUids, search, 30, null);
+      setRecommended(page.users);
+      setRecCursor(page.lastCursor);
+      setRecHasMore(page.hasMore);
+      setRecOffset(0);
     } catch {
       // Quietly keep previous list if rules haven't been pasted yet
     } finally {
       setLoadingRecs(false);
     }
   }, [user, mySummary, friendUids, search]);
+
+  async function loadMoreRecs() {
+    if (!user || !mySummary || !recCursor || loadingMoreRecs) return;
+    setLoadingMoreRecs(true);
+    try {
+      const page = await fetchRecommendedUsersPage(mySummary, friendUids, search, 30, recCursor);
+      setRecommended((prev) => {
+        const seen = new Set(prev.map((u) => u.uid));
+        return [...prev, ...page.users.filter((u) => !seen.has(u.uid))];
+      });
+      setRecCursor(page.lastCursor);
+      setRecHasMore(page.hasMore);
+    } finally {
+      setLoadingMoreRecs(false);
+    }
+  }
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -403,15 +428,18 @@ export function FriendCircle({
                     playSoftChime("tap", soundEnabled);
                     if (recommended.length > 6) {
                       setRecOffset((cur) => (cur + 6) % recommended.length);
+                    } else if (recHasMore && recCursor) {
+                      void loadMoreRecs();
+                    } else {
+                      void loadRecs();
                     }
-                    void loadRecs();
                   }}
-                  disabled={loadingRecs}
+                  disabled={loadingRecs || loadingMoreRecs}
                   className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F5EEEC] text-[#6F5E64] transition hover:bg-[#EBE0DD] disabled:opacity-60"
                   title="Refresh recommendations"
                   aria-label="Refresh recommendations"
                 >
-                  <RefreshCw className={`h-3.5 w-3.5 ${loadingRecs ? "animate-spin" : ""}`} />
+                  <RefreshCw className={`h-3.5 w-3.5 ${loadingRecs || loadingMoreRecs ? "animate-spin" : ""}`} />
                 </button>
               )}
             </div>
@@ -523,6 +551,19 @@ export function FriendCircle({
                   </div>
                 );
               })}
+
+              {recHasMore && (
+                <div className="flex justify-center pt-1">
+                  <button
+                    type="button"
+                    disabled={loadingMoreRecs}
+                    onClick={() => void loadMoreRecs()}
+                    className="rounded-full bg-[#F5EEEC] px-4 py-1.5 text-[11px] font-bold text-[#5C4B51] transition hover:bg-[#EBE0DD] disabled:opacity-60"
+                  >
+                    {loadingMoreRecs ? "Loading..." : "Load more people"}
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>

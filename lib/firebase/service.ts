@@ -17,6 +17,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  DocumentSnapshot,
   getDoc,
   getDocs,
   limit,
@@ -25,6 +26,7 @@ import {
   query,
   runTransaction,
   setDoc,
+  startAfter,
   Unsubscribe,
   updateDoc,
   where,
@@ -535,15 +537,27 @@ export function subscribeCloudStatus(
 
 // ---------- Discovery & Recommendations ----------
 
-export async function fetchRecommendedUsers(
+export interface RecommendedPage {
+  users: FriendSummary[];
+  lastCursor: DocumentSnapshot | null;
+  hasMore: boolean;
+}
+
+export async function fetchRecommendedUsersPage(
   mySummary: FriendSummary,
   friendUids: Set<string>,
-  searchText: string = ""
-): Promise<FriendSummary[]> {
+  searchText: string = "",
+  pageSize: number = 30,
+  cursor?: DocumentSnapshot | null
+): Promise<RecommendedPage> {
   const db = getFirebaseDb();
-  if (!db) return [];
+  if (!db) return { users: [], lastCursor: null, hasMore: false };
 
-  const q = query(collection(db, "users"), orderBy("updatedAt", "desc"), limit(50));
+  const constraints = cursor
+    ? [orderBy("updatedAt", "desc"), startAfter(cursor), limit(pageSize)]
+    : [orderBy("updatedAt", "desc"), limit(pageSize)];
+
+  const q = query(collection(db, "users"), ...constraints);
   const snap = await getDocs(q);
   const needle = searchText.trim().toLowerCase().replace(/^@+/, "");
 
@@ -594,9 +608,24 @@ export async function fetchRecommendedUsers(
     });
   }
 
-  return candidates
+  const users = candidates
     .sort((a, b) => b.rank - a.rank || (b.user.updatedAt || "").localeCompare(a.user.updatedAt || ""))
     .map((c) => c.user);
+
+  return {
+    users,
+    lastCursor: snap.docs.length > 0 ? snap.docs[snap.docs.length - 1] : null,
+    hasMore: snap.docs.length >= pageSize,
+  };
+}
+
+export async function fetchRecommendedUsers(
+  mySummary: FriendSummary,
+  friendUids: Set<string>,
+  searchText: string = ""
+): Promise<FriendSummary[]> {
+  const page = await fetchRecommendedUsersPage(mySummary, friendUids, searchText, 50, null);
+  return page.users;
 }
 
 // ---------- Friend Requests (Send / Accept / Decline / Cancel) ----------
@@ -876,7 +905,8 @@ export async function toggleStoryLike(
 }
 
 export function subscribePublicStories(
-  cb: (stories: CommunityStory[]) => void
+  cb: (stories: CommunityStory[]) => void,
+  fetchLimit: number = 18
 ): Unsubscribe {
   const db = getFirebaseDb();
   if (!db) {
@@ -886,7 +916,7 @@ export function subscribePublicStories(
   const qPublic = query(
     collection(db, "stories"),
     where("visibility", "==", "public"),
-    limit(40)
+    limit(fetchLimit)
   );
   return onSnapshot(
     qPublic,
@@ -902,7 +932,8 @@ export function subscribePublicStories(
 
 export function subscribeStories(
   uid: string,
-  cb: (stories: CommunityStory[]) => void
+  cb: (stories: CommunityStory[]) => void,
+  fetchLimit: number = 18
 ): Unsubscribe {
   const db = getFirebaseDb();
   if (!db) {
@@ -928,17 +959,17 @@ export function subscribeStories(
   const qPublic = query(
     collection(db, "stories"),
     where("visibility", "==", "public"),
-    limit(40)
+    limit(fetchLimit)
   );
   const qCircle = query(
     collection(db, "stories"),
     where("visibleTo", "array-contains", uid),
-    limit(40)
+    limit(fetchLimit)
   );
   const qMine = query(
     collection(db, "stories"),
     where("authorUid", "==", uid),
-    limit(30)
+    limit(fetchLimit)
   );
 
   const u1 = onSnapshot(
