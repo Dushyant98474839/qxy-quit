@@ -875,6 +875,31 @@ export async function toggleStoryLike(
   });
 }
 
+export function subscribePublicStories(
+  cb: (stories: CommunityStory[]) => void
+): Unsubscribe {
+  const db = getFirebaseDb();
+  if (!db) {
+    cb([]);
+    return () => {};
+  }
+  const qPublic = query(
+    collection(db, "stories"),
+    where("visibility", "==", "public"),
+    limit(40)
+  );
+  return onSnapshot(
+    qPublic,
+    (snap) => {
+      const list = snap.docs
+        .map((d) => d.data() as CommunityStory)
+        .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+      cb(list);
+    },
+    () => cb([])
+  );
+}
+
 export function subscribeStories(
   uid: string,
   cb: (stories: CommunityStory[]) => void

@@ -60,7 +60,6 @@ import {
   UserMission,
 } from "@/lib/types";
 import { AuthModal } from "./AuthModal";
-import { AuthScreen } from "./AuthScreen";
 import { BreathingStudio } from "./BreathingStudio";
 import { CelebrationOverlay, CelebrationPayload } from "./CelebrationOverlay";
 import { FriendCircle } from "./FriendCircle";
@@ -455,7 +454,20 @@ export function QuitApp({
     return null;
   }
 
+  const isGuestLocked = isFirebaseConfigured && initialMode === "owner" && !fbUser;
+
+  function requireAuth(message: string): boolean {
+    if (isGuestLocked) {
+      flashToast(message);
+      playSoftChime("pop", soundEnabled);
+      setShowAuthDialog(true);
+      return false;
+    }
+    return true;
+  }
+
   async function handleLogSmoke() {
+    if (!requireAuth("Sign in first so your smoke log is saved safely.")) return;
     setBusy(true);
     try {
       const ev: QuitEvent = {
@@ -495,6 +507,10 @@ export function QuitApp({
   }
 
   async function handleCompleteBreath(protocol: BreathProtocolId, durationSec: number) {
+    if (isGuestLocked) {
+      flashToast("Great breath! Sign in to save sessions & build your streak.");
+      return;
+    }
     try {
       if (fbUser && cloudDataRef.current) {
         await mutateCloud((c) => {
@@ -523,6 +539,7 @@ export function QuitApp({
   }
 
   async function handleCheckIn(mood: MoodId, cravingLevel: number, note: string) {
+    if (!requireAuth("Sign in first so your daily check-in is saved safely.")) return;
     setBusy(true);
     try {
       if (fbUser && cloudDataRef.current) {
@@ -583,6 +600,7 @@ export function QuitApp({
   }
 
   async function handleUndo(eventId?: string) {
+    if (!requireAuth("Sign in to manage your saved logs.")) return;
     setBusy(true);
     try {
       if (fbUser && cloudDataRef.current) {
@@ -620,6 +638,10 @@ export function QuitApp({
   }
 
   async function handleSaveSettings(payload: Record<string, unknown>) {
+    if (isGuestLocked) {
+      setShowAuthDialog(true);
+      throw new Error("Sign in first to save your profile safely.");
+    }
     if (fbUser) {
       if (!cloudDataRef.current) {
         throw new Error("Still loading your Firestore profile — wait a moment and try again.");
@@ -681,6 +703,7 @@ export function QuitApp({
   }
 
   async function handleResetLogs() {
+    if (!requireAuth("Sign in to manage your account logs.")) return;
     if (fbUser && cloudDataRef.current) {
       await mutateCloud((c) => {
         c.events = [];
@@ -749,6 +772,7 @@ export function QuitApp({
   }
 
   async function handleAddMission(title: string, category: MissionCategory, imageUrl?: string) {
+    if (!requireAuth("Sign in first to save your missions safely.")) return;
     const newMission: UserMission = {
       id: `mission-${Date.now().toString(36)}`,
       title: title.slice(0, 140),
@@ -775,6 +799,7 @@ export function QuitApp({
   }
 
   async function handleToggleMission(id: string, done: boolean) {
+    if (!requireAuth("Sign in first to update your missions.")) return;
     if (fbUser && cloudDataRef.current) {
       await mutateCloud((c) => {
         const list = Array.isArray(c.missions) ? c.missions : [];
@@ -811,6 +836,7 @@ export function QuitApp({
   }
 
   async function handleDeleteMission(id: string) {
+    if (!requireAuth("Sign in first to delete missions.")) return;
     if (fbUser && cloudDataRef.current) {
       await mutateCloud((c) => {
         c.missions = (Array.isArray(c.missions) ? c.missions : []).filter((m) => m.id !== id);
@@ -904,12 +930,7 @@ export function QuitApp({
     );
   }
 
-  // 2) Standard Login / Sign Up gate when signed out (Firebase configured, owner route)
-  if (isFirebaseConfigured && initialMode === "owner" && !fbUser) {
-    return <AuthScreen onSuccess={flashToast} />;
-  }
-
-  // 3) Dedicated Complete Profile screen right after sign up / login if profile is unfinished
+  // 2) Guests can browse freely — only block signed-in users whose profile is still incomplete!
   if (isFirebaseConfigured && initialMode === "owner" && fbUser && needsOnboarding && cloudData) {
     return (
       <OnboardingScreen
@@ -1261,7 +1282,7 @@ export function QuitApp({
               <section className="glass-card relative overflow-hidden rounded-[36px] px-5 pb-6 pt-5 sm:px-7">
                 {/* Speech Bubble */}
                 <div className="mx-auto mb-1 w-fit max-w-[92%] rounded-full border border-[#F1E4E8] bg-white/95 px-4 py-1.5 text-center text-xs font-semibold text-[#4B3B41] shadow-xs transition-all">
-                  {boopQuote ?? health.moodMessage}
+                  {boopQuote ?? (isGuestLocked ? "Sign in so I can remember your journey!" : health.moodMessage)}
                 </div>
 
                 {/* Living Lulu */}
@@ -1313,10 +1334,12 @@ export function QuitApp({
                         Lung Recovery Index
                       </p>
                       <p className="font-display text-base font-semibold leading-tight text-[#2C2327]">
-                        {stage.label}
+                        {isGuestLocked ? "Ready when you are" : stage.label}
                       </p>
                       <p className="mt-0.5 text-[11px] font-medium text-[#7D6C72]">
-                        CO {health.bio.coPercentCleared}% clear · {formatMoney(health.moneySaved, profile.currency)} total saved
+                        {isGuestLocked
+                          ? "Sign in to track recovery & savings"
+                          : `CO ${health.bio.coPercentCleared}% clear · ${formatMoney(health.moneySaved, profile.currency)} total saved`}
                       </p>
                     </div>
                   </div>
@@ -1345,6 +1368,7 @@ export function QuitApp({
                     <button
                       type="button"
                       onClick={() => {
+                        if (!requireAuth("Sign in to log a cigarette and save your history safely.")) return;
                         playSoftChime("pop", soundEnabled);
                         setShowSmokeDrawer((v) => !v);
                       }}
@@ -1433,7 +1457,7 @@ export function QuitApp({
                     </div>
                   )}
 
-                  {hasUndoableEvent && !showSmokeDrawer && (
+                  {hasUndoableEvent && !showSmokeDrawer && !isGuestLocked && (
                     <div className="flex justify-center">
                       <button
                         type="button"
@@ -1512,6 +1536,28 @@ export function QuitApp({
               )}
 
               {/* 4 Clean Streak & Impact Stat Tiles */}
+              {isGuestLocked ? (
+                <section className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-[28px] px-5 py-4">
+                  <div>
+                    <p className="text-xs font-extrabold text-[#2C2327]">
+                      Save your streak, insights &amp; money saved
+                    </p>
+                    <p className="text-[11px] font-medium text-[#7D6C72]">
+                      Sign in so nothing you log is ever lost when cookies refresh.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSoftChime("pop", soundEnabled);
+                      setShowAuthDialog(true);
+                    }}
+                    className="shrink-0 rounded-full bg-[#2C2327] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#43353B]"
+                  >
+                    Sign in / Sign up
+                  </button>
+                </section>
+              ) : (
               <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 <div className="glass-card rounded-[24px] p-3.5 text-center">
                   <p className="text-[9px] font-extrabold uppercase tracking-wider text-[#9A898F]">
@@ -1554,9 +1600,10 @@ export function QuitApp({
                   </p>
                 </div>
               </section>
+              )}
 
-              {/* Healthy Daily Ritual Loop (3 bite-sized quests) */}
-              {isOwnerView && (
+              {/* Healthy Daily Ritual Loop (only when signed in) */}
+              {isOwnerView && !isGuestLocked && (
                 <section className="glass-card rounded-[30px] p-5">
                   <div className="mb-3 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
@@ -1631,24 +1678,70 @@ export function QuitApp({
           )}
 
           {/* ================= RECOVERY TAB ================= */}
-          {activeTab === "recovery" && (
-            <RecoveryDashboard
-              health={health}
-              profile={profile}
-              soundEnabled={soundEnabled}
-            />
-          )}
+          {activeTab === "recovery" &&
+            (isGuestLocked ? (
+              <div className="glass-card animate-fade-up rounded-[32px] p-8 text-center">
+                <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FCEEF2] text-[#C65276]">
+                  <HeartPulse className="h-6 w-6" />
+                </div>
+                <h2 className="font-display text-xl font-semibold text-[#2C2327]">
+                  Your personal recovery insights
+                </h2>
+                <p className="mx-auto mt-1.5 max-w-xs text-xs font-medium leading-relaxed text-[#7D6C72]">
+                  Sign in to track your Lung Recovery Index, projected curve, trigger patterns, and clinical milestones safely in the cloud.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSoftChime("pop", soundEnabled);
+                    setShowAuthDialog(true);
+                  }}
+                  className="mt-5 rounded-full bg-[#2C2327] px-6 py-3 text-xs font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-[#43353B]"
+                >
+                  Sign in / Create account
+                </button>
+              </div>
+            ) : (
+              <RecoveryDashboard
+                health={health}
+                profile={profile}
+                soundEnabled={soundEnabled}
+              />
+            ))}
 
           {/* ================= CALENDAR TAB ================= */}
-          {activeTab === "calendar" && (
-            <ProgressCalendar
-              events={allEvents}
-              quitStartDate={profile.quitStartDate}
-              isOwner={isOwnerView}
-              soundEnabled={soundEnabled}
-              onDeleteEvent={(id) => void handleUndo(id)}
-            />
-          )}
+          {activeTab === "calendar" &&
+            (isGuestLocked ? (
+              <div className="glass-card animate-fade-up rounded-[32px] p-8 text-center">
+                <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EBF7F1] text-[#2E986D]">
+                  <CalendarDays className="h-6 w-6" />
+                </div>
+                <h2 className="font-display text-xl font-semibold text-[#2C2327]">
+                  Your progress calendar
+                </h2>
+                <p className="mx-auto mt-1.5 max-w-xs text-xs font-medium leading-relaxed text-[#7D6C72]">
+                  Sign in so every clean day, slip, and breathing session is saved permanently to your account.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSoftChime("pop", soundEnabled);
+                    setShowAuthDialog(true);
+                  }}
+                  className="mt-5 rounded-full bg-[#2C2327] px-6 py-3 text-xs font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-[#43353B]"
+                >
+                  Sign in / Create account
+                </button>
+              </div>
+            ) : (
+              <ProgressCalendar
+                events={allEvents}
+                quitStartDate={profile.quitStartDate}
+                isOwner={isOwnerView}
+                soundEnabled={soundEnabled}
+                onDeleteEvent={(id) => void handleUndo(id)}
+              />
+            ))}
 
           {/* ================= CIRCLE TAB ================= */}
           {activeTab === "circle" && (
@@ -1669,21 +1762,44 @@ export function QuitApp({
           )}
 
           {/* ================= JOURNAL TAB ================= */}
-          {activeTab === "journal" && (
-            <JournalView
-              events={allEvents}
-              missions={status.missions ?? []}
-              health={health}
-              isOwner={isOwnerView}
-              canShareBadge={Boolean(fbUser)}
-              soundEnabled={soundEnabled}
-              onCheckIn={handleCheckIn}
-              onAddMission={handleAddMission}
-              onToggleMission={handleToggleMission}
-              onShareMission={handleShareMission}
-              onDeleteMission={handleDeleteMission}
-            />
-          )}
+          {activeTab === "journal" &&
+            (isGuestLocked ? (
+              <div className="glass-card animate-fade-up rounded-[32px] p-8 text-center">
+                <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF4E8] text-[#C2782E]">
+                  <BookOpen className="h-6 w-6" />
+                </div>
+                <h2 className="font-display text-xl font-semibold text-[#2C2327]">
+                  Your missions, check-ins &amp; badges
+                </h2>
+                <p className="mx-auto mt-1.5 max-w-xs text-xs font-medium leading-relaxed text-[#7D6C72]">
+                  Sign in before adding missions or reflections so your progress and photos are saved safely and never lost.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSoftChime("pop", soundEnabled);
+                    setShowAuthDialog(true);
+                  }}
+                  className="mt-5 rounded-full bg-[#2C2327] px-6 py-3 text-xs font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-[#43353B]"
+                >
+                  Sign in / Create account
+                </button>
+              </div>
+            ) : (
+              <JournalView
+                events={allEvents}
+                missions={status.missions ?? []}
+                health={health}
+                isOwner={isOwnerView}
+                canShareBadge={Boolean(fbUser)}
+                soundEnabled={soundEnabled}
+                onCheckIn={handleCheckIn}
+                onAddMission={handleAddMission}
+                onToggleMission={handleToggleMission}
+                onShareMission={handleShareMission}
+                onDeleteMission={handleDeleteMission}
+              />
+            ))}
 
         </main>
       </div>

@@ -66,8 +66,20 @@ export function FriendCircle({
   const [search, setSearch] = useState("");
   const [recommended, setRecommended] = useState<FriendSummary[]>([]);
   const [loadingRecs, setLoadingRecs] = useState(false);
+  const [recOffset, setRecOffset] = useState(0);
   const [busyUid, setBusyUid] = useState<string | null>(null);
   const [previewUser, setPreviewUser] = useState<FriendSummary | null>(null);
+
+  const visibleRecommended = useMemo(() => {
+    if (search.trim()) return recommended;
+    if (recommended.length <= 6) return recommended;
+    const start = recOffset % recommended.length;
+    const out: FriendSummary[] = [];
+    for (let i = 0; i < 6; i++) {
+      out.push(recommended[(start + i) % recommended.length]);
+    }
+    return out;
+  }, [recommended, search, recOffset]);
 
   const friendUids = useMemo(() => new Set(friends.map((f) => f.uid)), [friends]);
   const incomingByUid = useMemo(() => {
@@ -259,6 +271,31 @@ export function FriendCircle({
         )}
       </div>
 
+      {/* Guest prompt inside Circle Buddies tab when signed out */}
+      {!user && circleTab === "buddies" && (
+        <div className="glass-card rounded-[32px] p-7 text-center">
+          <div className="mx-auto mb-3 flex justify-center -space-x-2">
+            <MiniLungAvatar stageId="rosy" size={44} />
+            <MiniLungAvatar stageId="clearing" size={44} />
+            <MiniLungAvatar stageId="bloom" size={44} />
+          </div>
+          <h3 className="font-display text-lg font-semibold text-[#2C2327]">
+            Connect with real quit buddies
+          </h3>
+          <p className="mx-auto mt-1 max-w-xs text-xs font-medium text-[#7D6C72]">
+            Sign in to discover recommended users, send friend requests, and keep your circle saved safely.
+          </p>
+          <button
+            type="button"
+            onClick={onOpenAuth}
+            className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#2C2327] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#43353B]"
+          >
+            <Cloud className="h-3.5 w-3.5" />
+            {isFirebaseConfigured ? "Sign in / Sign up" : "Connect Firebase"}
+          </button>
+        </div>
+      )}
+
       {/* Stories Tab */}
       {circleTab === "stories" && (
         <StoriesSection
@@ -353,27 +390,44 @@ export function FriendCircle({
                 {search.trim() ? "Search Results" : "Recommended for You"}
               </h3>
             </div>
-            <span className="text-[10px] font-bold text-[#95848A]">
-              {recommended.length} {recommended.length === 1 ? "person" : "people"}
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-bold text-[#95848A] tabular-nums">
+                {search.trim()
+                  ? `${visibleRecommended.length} found`
+                  : `${visibleRecommended.length}${recommended.length > 6 ? ` / ${recommended.length}` : ""}`}
+              </span>
+              {!search.trim() && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSoftChime("tap", soundEnabled);
+                    if (recommended.length > 6) {
+                      setRecOffset((cur) => (cur + 6) % recommended.length);
+                    }
+                    void loadRecs();
+                  }}
+                  disabled={loadingRecs}
+                  className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F5EEEC] text-[#6F5E64] transition hover:bg-[#EBE0DD] disabled:opacity-60"
+                  title="Refresh recommendations"
+                  aria-label="Refresh recommendations"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${loadingRecs ? "animate-spin" : ""}`} />
+                </button>
+              )}
+            </div>
           </div>
 
           {loadingRecs && recommended.length === 0 ? (
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {[0, 1].map((i) => (
+            <div className="space-y-2">
+              {[0, 1, 2].map((i) => (
                 <div
                   key={i}
-                  className="h-24 animate-pulse rounded-2xl bg-[#F4ECEE]/70"
+                  className="h-14 animate-pulse rounded-2xl bg-[#F4ECEE]/70"
                 />
               ))}
             </div>
-          ) : recommended.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#E6D9DD] bg-white/55 px-5 py-7 text-center">
-              <div className="mx-auto mb-2 flex justify-center -space-x-2">
-                <MiniLungAvatar stageId="rosy" size={38} />
-                <MiniLungAvatar stageId="clearing" size={38} />
-                <MiniLungAvatar stageId="bloom" size={38} />
-              </div>
+          ) : visibleRecommended.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[#E6D9DD] bg-white/55 px-5 py-6 text-center">
               <p className="text-xs font-bold text-[#4C3D43]">
                 {search.trim()
                   ? `No buddies found matching "${search}"`
@@ -382,54 +436,51 @@ export function FriendCircle({
               <p className="mx-auto mt-1 max-w-xs text-[11px] font-medium text-[#8B7B81]">
                 {search.trim()
                   ? "Try another @username or clear your search."
-                  : "Once more friends create their profiles, we'll automatically recommend matches here by wellness focus and recovery stage."}
+                  : "Once more friends create profiles, matches will appear here."}
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {recommended.map((person) => {
+            <div className="space-y-2">
+              {visibleRecommended.map((person) => {
                 const rel = getRelation(person.uid);
-                const liveStreak = Math.max(0, nowMs - (person.streakAnchorMs || nowMs));
                 const outReq = outgoingByUid.get(person.uid);
                 const inReq = incomingByUid.get(person.uid);
 
                 return (
                   <div
                     key={person.uid}
-                    className="flex flex-col justify-between gap-3 rounded-2xl border border-[#EFE5E8] bg-white/85 p-3.5 transition hover:bg-white hover:shadow-xs"
+                    className="flex items-center gap-2.5 rounded-2xl border border-[#EFE5E8] bg-white/85 px-3 py-2.5 transition hover:bg-white"
                   >
-                    <div className="flex items-start gap-3">
-                      <MiniLungAvatar stageId={person.stageId} score={person.score} size={46} />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-extrabold text-[#2C2327]">
-                          {person.displayName}
-                        </p>
-                        <p className="truncate text-[11px] font-bold text-[#85757B]">
-                          @{person.username}
-                          {person.country ? ` · ${person.country}` : ""}
-                        </p>
-                        <p className="mt-1 text-[10px] font-semibold text-[#5E4E54] tabular-nums">
-                          {person.score}% · {person.stageLabel} · {formatDuration(liveStreak)}
-                        </p>
-                        {person.matchReason && (
-                          <span className="mt-1.5 inline-block rounded-full bg-[#F1FAF5] px-2 py-0.5 text-[9px] font-bold text-[#26825B]">
-                            {person.matchReason}
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                    <MiniLungAvatar stageId={person.stageId} score={person.score} size={38} />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSoftChime("pop", soundEnabled);
+                        setPreviewUser(person);
+                      }}
+                      className="min-w-0 flex-1 text-left"
+                    >
+                      <p className="truncate text-[13px] font-extrabold leading-tight text-[#2C2327]">
+                        {person.displayName}
+                      </p>
+                      <p className="truncate text-[11px] font-semibold text-[#85757B] tabular-nums">
+                        @{person.username} · {person.score}%
+                        {person.country ? ` · ${person.country}` : ""}
+                      </p>
+                    </button>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex shrink-0 items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => {
                           playSoftChime("pop", soundEnabled);
                           setPreviewUser(person);
                         }}
-                        className="inline-flex flex-1 items-center justify-center gap-1 rounded-full bg-[#F5EEEC] py-2 text-[11px] font-bold text-[#524348] transition hover:bg-[#EBE0DD]"
+                        className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F5EEEC] text-[#524348] transition hover:bg-[#EBE0DD]"
+                        title="Preview profile"
+                        aria-label={`Preview ${person.displayName}`}
                       >
                         <Eye className="h-3.5 w-3.5" />
-                        Preview
                       </button>
 
                       {rel === "none" && (
@@ -437,10 +488,11 @@ export function FriendCircle({
                           type="button"
                           disabled={busyUid === person.uid}
                           onClick={() => void handleSendRequest(person)}
-                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-full bg-[#2C2327] py-2 text-[11px] font-bold text-white transition hover:bg-[#43353B] disabled:opacity-60"
+                          className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2C2327] text-white transition hover:bg-[#43353B] disabled:opacity-55"
+                          title="Send friend request"
+                          aria-label={`Send friend request to ${person.displayName}`}
                         >
                           <UserPlus className="h-3.5 w-3.5" />
-                          {busyUid === person.uid ? "..." : "Request"}
                         </button>
                       )}
                       {rel === "outgoing" && outReq && (
@@ -449,20 +501,22 @@ export function FriendCircle({
                           onClick={() =>
                             void handleDeclineOrCancel(outReq.id, "Request cancelled.")
                           }
-                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-full bg-[#ECF8F2] py-2 text-[11px] font-bold text-[#237B56]"
+                          className="flex h-8 w-8 items-center justify-center rounded-full bg-[#ECF8F2] text-[#237B56] transition hover:bg-[#D8F2E5]"
+                          title="Request sent (tap to cancel)"
+                          aria-label={`Cancel request to ${person.displayName}`}
                         >
                           <Check className="h-3.5 w-3.5" />
-                          Pending
                         </button>
                       )}
                       {rel === "incoming" && inReq && (
                         <button
                           type="button"
                           onClick={() => void handleAccept(inReq)}
-                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-full bg-[#2E9D70] py-2 text-[11px] font-bold text-white"
+                          className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2E9D70] text-white transition hover:bg-[#25855E]"
+                          title="Accept friend request"
+                          aria-label={`Accept request from ${person.displayName}`}
                         >
                           <UserCheck className="h-3.5 w-3.5" />
-                          Accept
                         </button>
                       )}
                     </div>
@@ -475,7 +529,7 @@ export function FriendCircle({
       )}
 
       {/* Your Friends List */}
-      {circleTab === "buddies" && (
+      {circleTab === "buddies" && user && (
       <div className="glass-card rounded-[32px] p-5 sm:p-6">
         <div className="mb-3 flex items-center justify-between">
           <h3 className="font-display text-base font-semibold text-[#2C2327]">
@@ -554,7 +608,7 @@ export function FriendCircle({
       )}
 
       {/* Cheer Wall */}
-      {circleTab === "buddies" && (
+      {circleTab === "buddies" && user && (
       <div className="glass-card rounded-[32px] p-5 sm:p-6">
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">

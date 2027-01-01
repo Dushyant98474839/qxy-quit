@@ -53,13 +53,13 @@ service cloud.firestore {
         && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
     }
 
-    // Circle Stories (public to everyone OR strictly visible to author's circle friends)
+    // Circle Stories (public stories readable by everyone including guests; circle-only strictly private)
     match /stories/{storyId} {
-      allow read: if request.auth != null && (
-        resource.data.visibility == "public"
-        || resource.data.authorUid == request.auth.uid
-        || request.auth.uid in resource.data.visibleTo
-      );
+      allow read: if resource.data.visibility == "public"
+        || (request.auth != null && (
+          resource.data.authorUid == request.auth.uid
+          || request.auth.uid in resource.data.visibleTo
+        ));
       allow create: if request.auth != null
         && request.resource.data.authorUid == request.auth.uid
         && (request.resource.data.visibility == "public" || request.resource.data.visibility == "circle");

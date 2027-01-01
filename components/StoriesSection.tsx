@@ -19,6 +19,7 @@ import {
   createStory,
   deleteStory,
   getCountryFlag,
+  subscribePublicStories,
   subscribeStories,
   toggleStoryLike,
 } from "@/lib/firebase/service";
@@ -126,8 +127,8 @@ export function StoriesSection({
 
   useEffect(() => {
     if (!user) {
-      setStories([]);
-      return;
+      // Guests can always browse public stories live!
+      return subscribePublicStories((list) => setStories(list));
     }
     return subscribeStories(user.uid, (list) => setStories(list));
   }, [user]);
@@ -221,7 +222,8 @@ export function StoriesSection({
 
   return (
     <div className="space-y-4">
-      {/* Story Composer */}
+      {/* Story Composer (signed-in users only — guests see sign-in invite) */}
+      {user ? (
       <form onSubmit={handlePost} className="glass-card rounded-[32px] p-5 sm:p-6">
         <div className="mb-3 flex items-center justify-between gap-2">
           <div>
@@ -365,16 +367,37 @@ export function StoriesSection({
           </p>
         )}
       </form>
+      ) : (
+        <div className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-[28px] px-5 py-4">
+          <div>
+            <p className="text-xs font-extrabold text-[#2C2327]">
+              Browsing public stories
+            </p>
+            <p className="text-[11px] font-medium text-[#7D6C72]">
+              Sign in to share your story, add photos, or support others.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenAuth}
+            className="shrink-0 rounded-full bg-[#2C2327] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#43353B]"
+          >
+            Sign in / Sign up
+          </button>
+        </div>
+      )}
 
       {/* Feed Filter Pills */}
       <div className="flex items-center justify-between gap-2 px-1">
         <div className="inline-flex rounded-full bg-white/75 p-1 text-[11px] font-bold shadow-xs">
           {(
-            [
-              { id: "all", label: "All stories" },
-              { id: "public", label: "Public" },
-              { id: "circle", label: "My circle" },
-            ] as const
+            user
+              ? ([
+                  { id: "all", label: "All stories" },
+                  { id: "public", label: "Public" },
+                  { id: "circle", label: "My circle" },
+                ] as const)
+              : ([{ id: "public", label: "Public stories" }] as const)
           ).map((f) => (
             <button
               key={f.id}

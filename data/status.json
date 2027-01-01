@@ -23,7 +23,23 @@
       "timestamp": "2027-01-01T06:28:46.884Z",
       "from": "A friend",
       "emoji": "💗"
+    },
+    {
+      "id": "smoke-4c89aaf1",
+      "type": "smoke",
+      "timestamp": "2027-01-01T08:47:17.051Z",
+      "count": 3
     }
   ],
-  "updatedAt": "2027-01-01T06:28:46.884Z"
+  "missions": [
+    {
+      "id": "mission-7bdd3cca",
+      "title": "dfadsf",
+      "category": "health",
+      "done": true,
+      "createdAt": "2027-01-01T08:48:36.101Z",
+      "completedAt": "2027-01-01T08:48:46.008Z"
+    }
+  ],
+  "updatedAt": "2027-01-01T08:48:46.008Z"
 }
