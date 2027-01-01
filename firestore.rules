@@ -1,0 +1,77 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Unique @username reservation directory (immutable once claimed; block list enumeration)
+    match /usernames/{username} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.auth != null
+        && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // Public Circle summary cards (non-sensitive progress only; raw medical conditions stay private!)
+    match /users/{userId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == userId;
+
+      // Full quit state & journal events: strictly owner-only
+      match /state/{docId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      // Sensitive profile details (exact age, medical condition): strictly owner-only
+      match /private/{docId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      // Friends list: owner manages, OR the friend themselves can finalize/remove a mutual link
+      match /friends/{friendUid} {
+        allow read: if request.auth != null && request.auth.uid == userId;
+        allow create, update, delete: if request.auth != null
+          && (request.auth.uid == userId || request.auth.uid == friendUid);
+      }
+
+      // Cheers inbox: any signed-in user can drop a cheer, owner reads/manages
+      match /cheers/{cheerId} {
+        allow create: if request.auth != null
+          && request.resource.data.fromUid == request.auth.uid;
+        allow read, update, delete: if request.auth != null
+          && request.auth.uid == userId;
+      }
+    }
+
+    // Friend requests (send / accept / decline / cancel)
+    match /friendRequests/{requestId} {
+      allow read: if request.auth != null
+        && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow create: if request.auth != null
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.toUid != request.auth.uid;
+      allow update, delete: if request.auth != null
+        && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+    }
+
+    // Circle Stories (public to everyone OR strictly visible to author's circle friends)
+    match /stories/{storyId} {
+      allow read: if request.auth != null && (
+        resource.data.visibility == "public"
+        || resource.data.authorUid == request.auth.uid
+        || request.auth.uid in resource.data.visibleTo
+      );
+      allow create: if request.auth != null
+        && request.resource.data.authorUid == request.auth.uid
+        && (request.resource.data.visibility == "public" || request.resource.data.visibility == "circle");
+      allow update: if request.auth != null && (
+        resource.data.authorUid == request.auth.uid
+        || (
+          (resource.data.visibility == "public" || request.auth.uid in resource.data.visibleTo)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["likes"])
+        )
+      );
+      allow delete: if request.auth != null
+        && resource.data.authorUid == request.auth.uid;
+    }
+  }
+}

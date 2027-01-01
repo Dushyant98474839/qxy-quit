@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "profile": {
+    "name": "Me",
+    "resolutionYear": 2027,
+    "quitStartDate": "2027-01-01T00:00:00+05:30",
+    "yearsSmoked": 3,
+    "baselineCigsPerDay": 8,
+    "pricePerPack": 350,
+    "cigsPerPack": 20,
+    "currency": "INR",
+    "friendNote": "Rooting for my softer, pinker 2027 lungs!"
+  },
+  "auth": {
+    "ownerPinHash": null,
+    "friendsPasscodeHash": null,
+    "sessionSecret": "lulu-2027-seed-session-change-on-pin-setup"
+  },
+  "events": [
+    {
+      "id": "cheer-0b230f0c",
+      "type": "cheer",
+      "timestamp": "2027-01-01T06:28:46.884Z",
+      "from": "A friend",
+      "emoji": "💗"
+    }
+  ],
+  "updatedAt": "2027-01-01T06:28:46.884Z"
+}
